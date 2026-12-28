@@ -83,7 +83,7 @@ class CitasIT {
         agendar(LUNES.atTime(8, 20)).andExpect(status().isConflict());
         agendar(LUNES.atTime(8, 30)).andExpect(status().isCreated());
 
-        enviar("/api/citas/" + id + "/cancelacion", documento("10200300"))
+        enviar("/api/citas/" + id + "/cancelacion", identificacion("10200300", "3000000000"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADA"));
         disponibilidad().andExpect(jsonPath("$[0].estado").value("DISPONIBLE"));
         agendar(LUNES.atTime(8, 0)).andExpect(status().isCreated());
@@ -103,19 +103,24 @@ class CitasIT {
     }
 
     @Test
-    void conElDocumentoSeVenLasCitasProximasSinDatosPersonales() throws Exception {
+    void conDocumentoYTelefonoSeVenLasCitasProximasSinDatosPersonales() throws Exception {
         agendar(LUNES.atTime(8, 0));
         Integer id = JsonPath.read(cuerpo(agendar(LUNES.atTime(9, 0))), "$.id");
 
-        enviar("/api/citas/consulta", documento("10.200.300")).andExpect(status().isOk())
+        enviar("/api/citas/consulta", identificacion("10.200.300", "+57 300 000 0000")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(content().string(Matchers.not(Matchers.containsString("Paciente"))))
                 .andExpect(content().string(Matchers.not(Matchers.containsString("Control"))));
-        enviar("/api/citas/consulta", documento("99999999")).andExpect(jsonPath("$.length()").value(0));
-        enviar("/api/citas/" + id + "/cancelacion", documento("99999999")).andExpect(status().isNotFound());
+        for (String ajena : List.of(
+                identificacion("99999999", "3000000000"), identificacion("10200300", "3110000000"))) {
+            enviar("/api/citas/consulta", ajena).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            enviar("/api/citas/" + id + "/cancelacion", ajena).andExpect(status().isNotFound());
+        }
+        enviar("/api/citas/consulta", "{\"documento\": \"10200300\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores['telefono']").exists());
 
         reloj.ponerEn(LUNES.atTime(8, 5));
-        enviar("/api/citas/consulta", documento("10200300")).andExpect(jsonPath("$[*].id").value(Matchers.contains(id)));
+        enviar("/api/citas/consulta", identificacion("10200300", "3000000000")).andExpect(jsonPath("$[*].id").value(Matchers.contains(id)));
     }
 
     @Test
@@ -207,7 +212,7 @@ class CitasIT {
         Integer id = JsonPath.read(cuerpo(agenda(token)), "$[0].id");
         comoMedico(token, "/api/agenda/citas/" + id + "/observacion", "{\"observacion\": \"Nota reservada\"}")
                 .andExpect(status().isOk());
-        enviar("/api/citas/consulta", documento("10200300")).andExpect(status().isOk())
+        enviar("/api/citas/consulta", identificacion("10200300", "3000000000")).andExpect(status().isOk())
                 .andExpect(content().string(Matchers.not(Matchers.containsString("reservada"))));
     }
 
@@ -278,8 +283,8 @@ class CitasIT {
         return mvc.perform(post(ruta).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
-    private static String documento(String documento) {
-        return "{\"documento\": \"%s\"}".formatted(documento);
+    private static String identificacion(String documento, String telefono) {
+        return "{\"documento\": \"%s\", \"telefono\": \"%s\"}".formatted(documento, telefono);
     }
 
     private static String cuerpo(ResultActions respuesta) throws Exception {

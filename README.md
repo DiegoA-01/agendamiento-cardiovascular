@@ -2,7 +2,7 @@
 
 Aplicación web para programar, consultar y cancelar citas médicas del Instituto Cardiovascular.
 
-- **Invitado:** entra sin cuenta, ve las horas libres y ocupadas, agenda, y consulta o cancela con su documento.
+- **Invitado:** entra sin cuenta, ve las horas libres y ocupadas, agenda, y consulta o cancela con documento y teléfono.
 - **Médico:** ingresa con correo y contraseña, ve su propia agenda, deja observaciones, cancela y aprovecha las horas libres.
 
 | Carpeta | Contenido |
@@ -64,8 +64,8 @@ GitLab CI corre las demás, el lint, la compilación y una búsqueda de secretos
 | `GET /api/medicos/{id}/horarios` | Público | Días y horas de atención |
 | `GET /api/medicos/{id}/disponibilidad?fecha=` | Público | Horas del día y su estado |
 | `POST /api/citas` | Público | Agendar |
-| `POST /api/citas/consulta` | Documento | Ver las próximas citas |
-| `POST /api/citas/{id}/cancelacion` | Documento | Cancelar una cita |
+| `POST /api/citas/consulta` | Documento y teléfono | Ver las próximas citas |
+| `POST /api/citas/{id}/cancelacion` | Documento y teléfono | Cancelar una cita |
 | `POST /api/auth/login` | Público | Ingreso del médico |
 | `GET /api/agenda?desde=&hasta=` | Token | Agenda propia, hasta 31 días |
 | `POST /api/agenda/citas/{id}/cancelacion` | Token | Cancelar una cita propia |

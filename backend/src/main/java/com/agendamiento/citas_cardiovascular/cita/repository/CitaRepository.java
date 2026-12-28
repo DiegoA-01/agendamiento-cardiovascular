@@ -28,11 +28,11 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
     List<Cita> findByMedicoIdAndInicioGreaterThanEqualAndInicioLessThanOrderByInicio(
             Long medicoId, LocalDateTime desde, LocalDateTime hasta);
 
-    List<Cita> findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
-            String documento, EstadoCita estado, LocalDateTime ahora);
+    List<Cita> findByPacienteDocumentoAndPacienteTelefonoAndEstadoAndInicioAfterOrderByInicio(
+            String documento, String telefono, EstadoCita estado, LocalDateTime ahora);
 
-    /** Impide que un invitado llegue a la cita de otro documento cambiando el número. */
-    Optional<Cita> findByIdAndPacienteDocumento(Long id, String documento);
+    /** Impide que un invitado llegue a la cita de otra persona cambiando el número. */
+    Optional<Cita> findByIdAndPacienteDocumentoAndPacienteTelefono(Long id, String documento, String telefono);
 
     /** Impide que un médico llegue a la cita de otro cambiando el número. */
     Optional<Cita> findByIdAndMedicoId(Long id, Long medicoId);

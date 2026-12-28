@@ -55,4 +55,7 @@ export type PacienteAgenda = Omit<Paciente, 'correo' | 'eps'> & { correo: string
 
 export type NuevaCita = { medicoId: number; inicio: string; paciente: Paciente; motivo: string };
 
+/** Con qué consulta o cancela un invitado. */
+export type Identificacion = Pick<Paciente, 'documento' | 'telefono'>;
+
 export type Sesion = { token: string; expiraEn: string; medico: Medico };

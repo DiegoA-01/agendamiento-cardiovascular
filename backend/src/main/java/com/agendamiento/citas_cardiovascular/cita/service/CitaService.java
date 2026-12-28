@@ -3,7 +3,7 @@ package com.agendamiento.citas_cardiovascular.cita.service;
 import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
-import com.agendamiento.citas_cardiovascular.cita.dto.DocumentoRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.IdentificacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.PacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
@@ -123,14 +123,17 @@ public class CitaService {
     }
 
     /**
-     * Citas próximas de un documento, de la más cercana a la más lejana.
+     * Citas próximas de un paciente, de la más cercana a la más lejana.
      *
-     * <p>Solo las programadas y sin datos personales, porque el documento no es secreto.
+     * <p>Si el documento o el teléfono no coinciden devuelve una lista vacía, sin decir cuál falló.
      */
     @Transactional(readOnly = true)
-    public List<CitaResponse> consultar(DocumentoRequest solicitud) {
-        return repositorio.findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
-                        compactar(solicitud.documento()), EstadoCita.PROGRAMADA, LocalDateTime.now(reloj))
+    public List<CitaResponse> consultar(IdentificacionRequest solicitud) {
+        return repositorio.findByPacienteDocumentoAndPacienteTelefonoAndEstadoAndInicioAfterOrderByInicio(
+                        compactar(solicitud.documento()),
+                        soloDiezDigitos(solicitud.telefono()),
+                        EstadoCita.PROGRAMADA,
+                        LocalDateTime.now(reloj))
                 .stream()
                 .map(cita -> CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId())))
                 .toList();
@@ -139,13 +142,14 @@ public class CitaService {
     /**
      * Cancela la cita del invitado y deja libre la hora.
      *
-     * @throws ReglaNegocioException si la cita no existe o es de otro documento; ambos casos responden igual
+     * @throws ReglaNegocioException si la cita no existe o es de otra persona; ambos casos responden igual
      */
     @Transactional
-    public CitaResponse cancelarComoInvitado(Long citaId, DocumentoRequest solicitud) {
-        Cita cita = repositorio.findByIdAndPacienteDocumento(citaId, compactar(solicitud.documento()))
+    public CitaResponse cancelarComoInvitado(Long citaId, IdentificacionRequest solicitud) {
+        Cita cita = repositorio.findByIdAndPacienteDocumentoAndPacienteTelefono(
+                        citaId, compactar(solicitud.documento()), soloDiezDigitos(solicitud.telefono()))
                 .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "CITA_NO_ENCONTRADA",
-                        "No encontramos esa cita con ese documento."));
+                        "No encontramos esa cita con ese documento y ese teléfono."));
         cita.cancelar(LocalDateTime.now(reloj));
         return CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId()));
     }

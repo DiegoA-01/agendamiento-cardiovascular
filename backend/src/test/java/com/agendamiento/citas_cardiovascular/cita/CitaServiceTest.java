@@ -15,7 +15,7 @@ import com.agendamiento.citas_cardiovascular.Datos;
 import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
-import com.agendamiento.citas_cardiovascular.cita.dto.DocumentoRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.IdentificacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
@@ -149,28 +149,30 @@ class CitaServiceTest {
     }
 
     @Test
-    void elInvitadoCancelaConSuDocumentoEscritoDeCualquierForma() {
+    void elInvitadoCancelaConSusDatosEscritosDeCualquierForma() {
         Cita cita = cita(LUNES.atTime(9, 0));
-        when(repositorio.findByIdAndPacienteDocumento(7L, "AB10200")).thenReturn(Optional.of(cita));
+        when(repositorio.findByIdAndPacienteDocumentoAndPacienteTelefono(7L, "AB10200", "3000000000")).thenReturn(Optional.of(cita));
 
-        CitaResponse respuesta = servicio.cancelarComoInvitado(7L, new DocumentoRequest("ab-10.200"));
+        CitaResponse respuesta = servicio.cancelarComoInvitado(7L, new IdentificacionRequest("ab-10.200", "+57 300 000-0000"));
 
         assertThat(respuesta.estado()).isEqualTo(EstadoCita.CANCELADA);
         assertThat(cita.getCanceladaEn()).isEqualTo(LUNES.atTime(6, 0));
     }
 
     @Test
-    void elInvitadoNoCancelaCitasDeOtroDocumento() {
-        when(repositorio.findByIdAndPacienteDocumento(7L, "10200300")).thenReturn(Optional.empty());
-        assertCodigo(() -> servicio.cancelarComoInvitado(7L, new DocumentoRequest("10200300")), "CITA_NO_ENCONTRADA");
+    void elInvitadoNoCancelaCitasAjenas() {
+        when(repositorio.findByIdAndPacienteDocumentoAndPacienteTelefono(7L, "10200300", "3110000000")).thenReturn(Optional.empty());
+        assertCodigo(
+                () -> servicio.cancelarComoInvitado(7L, new IdentificacionRequest("10200300", "3110000000")),
+                "CITA_NO_ENCONTRADA");
     }
 
     @Test
-    void consultaSoloLasCitasProximasDelDocumento() {
-        when(repositorio.findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
-                "10200300", EstadoCita.PROGRAMADA, LUNES.atTime(6, 0)))
+    void consultaSoloLasCitasProximasDelPaciente() {
+        when(repositorio.findByPacienteDocumentoAndPacienteTelefonoAndEstadoAndInicioAfterOrderByInicio(
+                "10200300", "3000000000", EstadoCita.PROGRAMADA, LUNES.atTime(6, 0)))
                 .thenReturn(List.of(cita(LUNES.atTime(9, 0))));
-        assertThat(servicio.consultar(new DocumentoRequest("10.200.300")))
+        assertThat(servicio.consultar(new IdentificacionRequest("10.200.300", "300 000 0000")))
                 .extracting(CitaResponse::inicio).containsExactly(LUNES.atTime(9, 0));
     }
 

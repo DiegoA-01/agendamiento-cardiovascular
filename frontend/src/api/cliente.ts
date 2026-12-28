@@ -3,6 +3,7 @@ import type {
   CitaAgenda,
   Cupo,
   Horario,
+  Identificacion,
   Medico,
   Novedad,
   NuevaCita,
@@ -65,9 +66,9 @@ export const api = {
   disponibilidad: (medicoId: number, fecha: string) =>
     pedir<Cupo[]>(`/medicos/${medicoId}/disponibilidad?fecha=${fecha}`),
   programar: (cita: NuevaCita) => pedir<Cita>('/citas', { metodo: 'POST', cuerpo: cita }),
-  consultar: (documento: string) => pedir<Cita[]>('/citas/consulta', { metodo: 'POST', cuerpo: { documento } }),
-  cancelar: (id: number, documento: string) =>
-    pedir<Cita>(`/citas/${id}/cancelacion`, { metodo: 'POST', cuerpo: { documento } }),
+  consultar: (datos: Identificacion) => pedir<Cita[]>('/citas/consulta', { metodo: 'POST', cuerpo: datos }),
+  cancelar: (id: number, datos: Identificacion) =>
+    pedir<Cita>(`/citas/${id}/cancelacion`, { metodo: 'POST', cuerpo: datos }),
   ingresar: (correo: string, clave: string) =>
     pedir<Sesion>('/auth/login', { metodo: 'POST', cuerpo: { correo, clave } }),
   agenda: (token: string, desde: string, hasta: string) =>

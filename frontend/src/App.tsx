@@ -11,7 +11,7 @@ import { ProveedorSesion } from './sesion/Sesion';
  *
  * /                 inicio: entrar como invitado o como médico
  * /invitado         agendar una cita
- * /invitado/mi-cita consultar o cancelar con el documento
+ * /invitado/mi-cita consultar o cancelar con documento y teléfono
  * /medico           agenda del médico, exige sesión
  */
 export function App() {

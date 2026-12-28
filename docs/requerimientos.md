@@ -37,7 +37,7 @@ Cuando dos fuentes se contradicen, manda la más reciente.
   paciente y recibo la confirmación.
 - **HU-02 Ver la disponibilidad.** Veo todas las horas del médico en un día. Las agendadas aparecen
   ocupadas y no se pueden elegir. No se muestra quién las ocupa.
-- **HU-03 Consultar y cancelar mi cita.** Con mi documento veo mis próximas citas y las cancelo.
+- **HU-03 Consultar y cancelar mi cita.** Con mi documento y mi teléfono veo mis próximas citas y las cancelo.
 - **HU-04 Ingresar como médico.** Con correo y contraseña. La sesión vence.
 - **HU-05 Ver mi agenda.** Como médico veo mis citas, con los datos del paciente. No veo las de otros.
 - **HU-06 Cancelar una cita de mi agenda.** Como médico.
@@ -49,7 +49,7 @@ Cuando dos fuentes se contradicen, manda la más reciente.
 | Tema | Decisión |
 |---|---|
 | Acceso de invitado | El acta dejaba el portal del paciente para otra fase. Se adelantó por decisión de producto. Sirve también para la auxiliar. |
-| Consulta del invitado | Solo pide el documento, porque el código se olvidaba. Como el documento no es secreto, se muestran solo las citas próximas y sin datos de la persona. **Riesgo aceptado:** quien conozca un documento puede ver esas horas y cancelarlas. |
+| Consulta del invitado | Pide el documento y el teléfono que dio al agendar. Se descartó el código porque se olvidaba, y el documento solo porque cualquiera puede conocerlo. No se muestran nombre, correo ni motivo. |
 | Cancelación | Se permite hasta la hora de inicio. Las fuentes no fijan un plazo. |
 | Horas ofrecidas | La interfaz ofrece bloques de la duración de la especialidad desde el inicio del turno. |
 
@@ -59,7 +59,6 @@ Cuando dos fuentes se contradicen, manda la más reciente.
 2. ¿Un mismo paciente puede tener dos citas a la misma hora con médicos distintos? Hoy se permite.
 3. ¿Hay un plazo mínimo para cancelar?
 4. ¿Cuántos minutos de tolerancia tiene un paciente que llega tarde? Hoy lo decide el médico.
-5. ¿Se exige un segundo dato, como el teléfono, para consultar o cancelar?
 
 ## Fuera de alcance
 

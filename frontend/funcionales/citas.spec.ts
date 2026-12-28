@@ -55,6 +55,7 @@ async function agendar(pagina: Page): Promise<string> {
 async function cancelarComoInvitado(pagina: Page) {
   await pagina.goto('/invitado/mi-cita');
   await pagina.getByLabel('Documento del paciente').fill(DOCUMENTO);
+  await pagina.getByLabel('Teléfono').fill('300 000 0000');
   await pagina.getByRole('button', { name: 'Buscar citas' }).click();
   await pagina.getByRole('button', { name: 'Cancelar cita' }).first().click();
   await pagina.getByRole('button', { name: 'Sí, cancelar' }).click();

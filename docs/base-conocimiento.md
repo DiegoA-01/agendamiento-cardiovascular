@@ -16,7 +16,7 @@
    El "ahora" sale siempre de un `Clock` inyectado, lo que permite probar las reglas con hora fija.
 3. **Los datos del paciente van en la cita.** Sin tabla de pacientes, un invitado no puede
    sobrescribir ni descubrir los datos de otra persona con solo escribir su documento.
-4. **El documento viaja en el cuerpo de un POST,** nunca en la dirección, para que no quede en registros ni
+4. **Documento y teléfono viajan en el cuerpo de un POST,** nunca en la dirección, para que no queden en registros ni
    en el historial del navegador.
 5. **JWT solo para médicos,** firmado con HS256 y con vencimiento. Un invitado no recibe token.
    No hay token de renovación: al vencer se vuelve a ingresar.
@@ -37,8 +37,7 @@ autorización de tratamiento de datos personales (Ley 1581 de 2012).
 
 ## Límites conocidos
 
-- El invitado se identifica solo con su documento: quien lo conozca puede ver y cancelar sus citas próximas.
-  No hay límite de consultas, así que se podrían probar documentos en serie.
+- Consultar y cancelar no tienen límite de intentos: quien conozca un documento podría probar teléfonos en serie.
 - El ingreso no limita intentos fallidos. Debe resolverse antes de producción.
 - Un token emitido sigue siendo válido hasta vencer, aunque el médico cierre sesión.
 

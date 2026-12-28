@@ -172,7 +172,7 @@ test('al cambiar de hora se conservan los datos escritos', async () => {
   expect(screen.getByLabelText('Nombres')).toHaveValue('Paciente');
 });
 
-test('el invitado consulta y cancela solo con su documento', async () => {
+test('el invitado consulta y cancela con su documento y su teléfono', async () => {
   const cita = {
     id: 5, medico: MEDICO.nombre, especialidad: MEDICO.especialidad,
     inicio: '2099-01-05T08:00:00', fin: '2099-01-05T08:20:00', estado: 'PROGRAMADA',
@@ -183,13 +183,14 @@ test('el invitado consulta y cancela solo con su documento', async () => {
   });
   const usuario = abrir('/invitado/mi-cita');
   await usuario.type(screen.getByLabelText('Documento del paciente'), '10200300');
+  await usuario.type(screen.getByLabelText('Teléfono'), '3000000000');
   await usuario.click(screen.getByRole('button', { name: 'Buscar citas' }));
   await usuario.click(await screen.findByRole('button', { name: 'Cancelar cita' }));
   await usuario.click(screen.getByRole('button', { name: 'Sí, cancelar' }));
 
   expect(await screen.findByText('La cita está cancelada y la hora quedó libre.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Cancelar cita' })).not.toBeInTheDocument();
-  expect(pedir.mock.calls.at(-1)?.[1]?.body).toBe('{"documento":"10200300"}');
+  expect(pedir.mock.calls.at(-1)?.[1]?.body).toBe('{"documento":"10200300","telefono":"3000000000"}');
 });
 
 test('si el paciente no llega, el médico lo anota y adelanta otra cita', async () => {

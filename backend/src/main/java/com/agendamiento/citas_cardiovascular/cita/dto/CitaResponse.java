@@ -8,8 +8,7 @@ import java.time.LocalDateTime;
 /**
  * Lo que ve el invitado de una cita.
  *
- * <p>No incluye nombre, teléfono, correo ni motivo: el documento no es secreto, así que quien lo escriba
- * no debe obtener más datos de la persona.
+ * <p>No incluye nombre, correo ni motivo: para reconocer su cita no los necesita.
  */
 public record CitaResponse(
         Long id,
