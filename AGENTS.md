@@ -1,6 +1,7 @@
 # Instrucciones para agentes
 
-Agenda de citas médicas. API en Spring Boot (raíz) e interfaz en React (`frontend/`).
+Agenda de citas médicas. API en Spring Boot (`backend/`) e interfaz en React (`frontend/`).
+La raíz solo tiene lo común: documentación, base de datos local, configuración y CI.
 Lea `docs/requerimientos.md` antes de tocar reglas y `docs/base-conocimiento.md` antes de cambiar el diseño.
 
 ## Reglas que no se rompen
@@ -21,14 +22,16 @@ Lea `docs/requerimientos.md` antes de tocar reglas y `docs/base-conocimiento.md`
   `cita` → `horario` → `medico`. `ArquitecturaTest` lo comprueba.
 - Los controladores solo traducen HTTP. Las reglas viven en los servicios.
 - Rechazos de negocio: `ReglaNegocioException` con código estable y mensaje para el usuario.
-- React: lo reutilizable va en `src/componentes`, las pantallas en `src/paginas`. Nada de `fetch` fuera de `src/api`.
+- React: lo reutilizable va en `frontend/src/componentes`, las pantallas en `frontend/src/paginas`. Nada de `fetch` fuera de `frontend/src/api`.
 - Commits convencionales. Ramas `feature/*` desde `develop`, integradas con `--no-ff`.
 
 ## Verificación
 
 ```
-./mvnw test              # unitarias, sin base de datos
-docker compose up -d
-./mvnw verify            # añade integración con PostgreSQL y cobertura
-cd frontend && npm run lint && npm test && npm run build
+docker compose up -d                     # desde la raíz
+cd backend
+./mvnw test                              # unitarias, sin base de datos
+./mvnw verify                            # añade integración con PostgreSQL y cobertura
+cd ../frontend
+npm run lint && npm test && npm run build
 ```

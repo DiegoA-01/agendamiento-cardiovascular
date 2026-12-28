@@ -2,7 +2,10 @@ spring:
   application:
     name: citas-cardiovascular
   config:
-    import: "optional:file:.env[.properties]"
+    # El .env de la raíz sirve si se arranca desde backend/ o desde la raíz.
+    import:
+      - "optional:file:../.env[.properties]"
+      - "optional:file:.env[.properties]"
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/citas}
     username: ${DB_USUARIO:citas}
