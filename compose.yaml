@@ -15,5 +15,35 @@ services:
       interval: 3s
       retries: 20
 
+  api:
+    build: ./backend
+    image: citas-api
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/citas
+      DB_USUARIO: ${DB_USUARIO:-citas}
+      DB_CLAVE: ${DB_CLAVE:-citas-solo-local}
+      JWT_SECRETO: ${JWT_SECRETO:?Escriba JWT_SECRETO en el archivo .env}
+      JWT_DURACION: ${JWT_DURACION:-10m}
+      MEDICOS_CLAVE_INICIAL: ${MEDICOS_CLAVE_INICIAL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # La imagen de Java no trae curl ni wget.
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/localhost/8080; printf "GET /api/medicos HTTP/1.0\r\n\r\n" >&3; head -1 <&3 | grep -q " 200"']
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: citas-web
+    ports:
+      - "127.0.0.1:8088:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   datos:

@@ -20,6 +20,8 @@
 5. **JWT solo para médicos,** firmado con HS256 y con vencimiento. Un invitado no recibe token.
    No hay token de renovación: al vencer se vuelve a ingresar.
 6. **El médico sale del token,** nunca de un parámetro. Pedir una cita ajena responde 404.
+7. **En Docker, nginx sirve la interfaz y reenvía `/api`.** Comparten dirección, así que no hace falta CORS,
+   y ni la API ni sus claves quedan expuestas fuera de la red de Docker.
 
 ## Datos de la agenda anterior
 

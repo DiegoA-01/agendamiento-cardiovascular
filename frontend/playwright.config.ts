@@ -6,14 +6,15 @@ export default defineConfig({
   workers: 1,
   timeout: 30_000,
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: process.env.URL_WEB ?? 'http://localhost:5173',
     channel: process.env.NAVEGADOR ?? 'chrome',
     locale: 'es-CO',
     // Una zona distinta a Bogotá: la agenda no debe depender del equipo de quien la usa.
     timezoneId: 'Asia/Tokyo',
     screenshot: 'only-on-failure',
   },
-  webServer: [
+  // Con URL_WEB se prueba una instalación que ya está encendida, como la de Docker.
+  webServer: process.env.URL_WEB ? undefined : [
     {
       command: process.platform === 'win32' ? '.\\mvnw.cmd spring-boot:run' : './mvnw spring-boot:run',
       cwd: '../backend',

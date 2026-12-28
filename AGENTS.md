@@ -28,7 +28,7 @@ Lea `docs/requerimientos.md` antes de tocar reglas y `docs/base-conocimiento.md`
 ## Verificación
 
 ```
-docker compose up -d                     # desde la raíz
+docker compose up -d postgres            # desde la raíz; sin "postgres" levanta todo
 cd backend
 ./mvnw test                              # unitarias, sin base de datos
 ./mvnw verify                            # añade integración con PostgreSQL y cobertura
