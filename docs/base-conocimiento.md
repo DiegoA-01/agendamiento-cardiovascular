@@ -30,3 +30,16 @@ mezcladas, duraciones y teléfonos vacíos, y un cruce real. No se importan ni s
 
 - El ingreso no limita intentos fallidos. Debe resolverse antes de producción.
 - Un token emitido sigue siendo válido hasta vencer, aunque el médico cierre sesión.
+
+## Arquitectura: monolito modular
+
+Un solo desplegable, dividido en un módulo por tabla. Las relaciones entre módulos se guardan por
+identificador (`medicoId`) y no como entidades enlazadas, para que ninguno dependa del modelo interno de otro.
+
+| Módulo | Tabla | Depende de |
+|---|---|---|
+| `medico` | `medico` | |
+| `horario` | `horario` | `medico` |
+| `cita` | `cita` | `horario`, `medico` |
+| `autenticacion` | | `medico` |
+| `compartido` | | |

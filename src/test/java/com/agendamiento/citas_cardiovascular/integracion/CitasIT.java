@@ -1,0 +1,215 @@
+package com.agendamiento.citas_cardiovascular.integracion;
+
+import static com.agendamiento.citas_cardiovascular.Datos.LUNES;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.IntStream;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** La API completa contra PostgreSQL. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("pruebas")
+class CitasIT {
+
+    private static final String DOCTOR = "oscar.pinzon@citas.test";
+    private static final String OTRA_DOCTORA = "marcela.afanador@citas.test";
+
+    @TestConfiguration
+    static class Configuracion {
+        @Bean
+        @Primary
+        RelojAjustable relojAjustable() {
+            return new RelojAjustable();
+        }
+    }
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private RelojAjustable reloj;
+
+    private long medicoId;
+
+    @BeforeEach
+    void preparar() {
+        jdbc.update("DELETE FROM cita");
+        reloj.ponerEn(LUNES.atTime(5, 0));
+        medicoId = jdbc.queryForObject("SELECT id FROM medico WHERE correo = ?", Long.class, DOCTOR);
+    }
+
+    @Test
+    void laHoraAgendadaApareceOcupadaYAlCancelarVuelveAQuedarLibre() throws Exception {
+        String codigo = JsonPath.read(cuerpo(agendar(LUNES.atTime(8, 0)).andExpect(status().isCreated())), "$.codigo");
+
+        disponibilidad().andExpect(jsonPath("$[0].estado").value("OCUPADO"))
+                .andExpect(jsonPath("$[1].estado").value("DISPONIBLE"))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("10200300"))));
+        agendar(LUNES.atTime(8, 0)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("HORA_OCUPADA"));
+        agendar(LUNES.atTime(8, 20)).andExpect(status().isConflict());
+        agendar(LUNES.atTime(8, 30)).andExpect(status().isCreated());
+
+        enviar("/api/citas/cancelacion", identificacion("10200300", codigo))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADA"));
+        disponibilidad().andExpect(jsonPath("$[0].estado").value("DISPONIBLE"));
+        agendar(LUNES.atTime(8, 0)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void deVariasReservasSimultaneasSoloEntraUna() throws Exception {
+        List<Callable<Integer>> reservas = IntStream.range(0, 12)
+                .<Callable<Integer>>mapToObj(i -> () ->
+                        agendar(LUNES.atTime(9, 0)).andReturn().getResponse().getStatus())
+                .toList();
+        try (ExecutorService hilos = Executors.newFixedThreadPool(12)) {
+            List<Integer> estados = hilos.invokeAll(reservas).stream().map(Future::resultNow).toList();
+            assertThat(estados).containsOnlyOnce(201).hasSize(12);
+            assertThat(estados.stream().filter(estado -> estado == 409)).hasSize(11);
+        }
+    }
+
+    @Test
+    void elDocumentoSoloNoBastaParaVerUnaCita() throws Exception {
+        agendar(LUNES.atTime(8, 0));
+        enviar("/api/citas/consulta", identificacion("10200300", "ZZZZZZZZZZ")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void losDatosInvalidosSeSenalanPorCampo() throws Exception {
+        enviar("/api/citas", """
+                {"medicoId": %d, "inicio": "2026-03-30T08:00:00",
+                 "paciente": {"documento": "1", "nombre": "", "telefono": "300 000 0000"}}""".formatted(medicoId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores['paciente.documento']").exists())
+                .andExpect(jsonPath("$.errores['paciente.nombre']").exists())
+                .andExpect(jsonPath("$.errores['paciente.telefono']").doesNotExist());
+    }
+
+    @Test
+    void unaSolicitudIlegibleDaUnMensajeClaro() throws Exception {
+        enviar("/api/citas", "{").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("SOLICITUD_ILEGIBLE"));
+    }
+
+    @Test
+    void medicosYHorariosSonPublicosYNoExponenElCorreo() throws Exception {
+        mvc.perform(get("/api/medicos")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("@"))));
+        mvc.perform(get("/api/medicos/{id}/horarios", medicoId)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].dia").value(Matchers.contains(1, 3, 5)));
+    }
+
+    @Test
+    void laAgendaExigeToken() throws Exception {
+        mvc.perform(get("/api/agenda").param("desde", LUNES.toString()).param("hasta", LUNES.toString()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/agenda/citas/1/cancelacion")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void elMedicoVeYCancelaSoloSusCitas() throws Exception {
+        agendar(LUNES.atTime(8, 0));
+        String propio = ingresar(DOCTOR);
+        String ajeno = ingresar(OTRA_DOCTORA);
+
+        agenda(ajeno).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        Integer id = JsonPath.read(cuerpo(agenda(propio)
+                .andExpect(jsonPath("$[0].documento").value("10200300"))
+                .andExpect(jsonPath("$[0].codigo").doesNotExist())), "$[0].id");
+
+        cancelar(ajeno, id).andExpect(status().isNotFound());
+        cancelar(propio, id).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADA"));
+        cancelar(propio, id).andExpect(status().isConflict());
+    }
+
+    @Test
+    void elTokenDejaDeServirCuandoVence() throws Exception {
+        String token = ingresar(DOCTOR);
+        reloj.ponerEn(LUNES.atTime(5, 29, 59));
+        agenda(token).andExpect(status().isOk());
+        reloj.ponerEn(LUNES.atTime(5, 30, 1));
+        agenda(token).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unTokenAlteradoNoSirve() throws Exception {
+        String[] partes = ingresar(DOCTOR).split("\\.");
+        agenda(partes[0] + "." + partes[1] + "." + new StringBuilder(partes[2]).reverse())
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void laClaveEquivocadaNoEntra() throws Exception {
+        login(DOCTOR, "otra-clave").andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("CREDENCIALES_INVALIDAS"));
+    }
+
+    private ResultActions agendar(LocalDateTime inicio) throws Exception {
+        return enviar("/api/citas", """
+                {"medicoId": %d, "inicio": "%s",
+                 "paciente": {"documento": "10.200.300", "nombre": "Paciente De Prueba", "telefono": "300 000 0000"}}"""
+                .formatted(medicoId, inicio));
+    }
+
+    private ResultActions disponibilidad() throws Exception {
+        return mvc.perform(get("/api/medicos/{id}/disponibilidad", medicoId).param("fecha", LUNES.toString()));
+    }
+
+    private ResultActions login(String correo, String clave) throws Exception {
+        return enviar("/api/auth/login", "{\"correo\": \"%s\", \"clave\": \"%s\"}".formatted(correo, clave));
+    }
+
+    private String ingresar(String correo) throws Exception {
+        return JsonPath.read(cuerpo(login(correo, "clave-de-pruebas").andExpect(status().isOk())), "$.token");
+    }
+
+    private ResultActions agenda(String token) throws Exception {
+        return mvc.perform(get("/api/agenda").header("Authorization", "Bearer " + token)
+                .param("desde", LUNES.toString()).param("hasta", LUNES.plusDays(6).toString()));
+    }
+
+    private ResultActions cancelar(String token, Integer id) throws Exception {
+        return mvc.perform(post("/api/agenda/citas/{id}/cancelacion", id).header("Authorization", "Bearer " + token));
+    }
+
+    private ResultActions enviar(String ruta, String json) throws Exception {
+        return mvc.perform(post(ruta).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private static String identificacion(String documento, String codigo) {
+        return "{\"documento\": \"%s\", \"codigo\": \"%s\"}".formatted(documento, codigo);
+    }
+
+    private static String cuerpo(ResultActions respuesta) throws Exception {
+        return respuesta.andReturn().getResponse().getContentAsString();
+    }
+}

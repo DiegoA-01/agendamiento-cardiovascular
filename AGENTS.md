@@ -14,7 +14,11 @@ Lea `docs/requerimientos.md` antes de tocar reglas y `docs/base-conocimiento.md`
 
 ## Convenciones
 
-- Dominio y mensajes en español. Paquetes por función: `cita`, `medico`, `seguridad`, `comun`.
+- Dominio y mensajes en español.
+- Arquitectura: monolito modular. Cada tabla es un módulo (`medico`, `horario`, `cita`) con sus paquetes
+  `controller`, `service`, `entity`, `repository` y `dto`. `autenticacion` y `compartido` no tienen tabla.
+- Un módulo usa a otro solo por su servicio, nunca por su repositorio, y sin ciclos:
+  `cita` → `horario` → `medico`. `ArquitecturaTest` lo comprueba.
 - Los controladores solo traducen HTTP. Las reglas viven en los servicios.
 - Rechazos de negocio: `ReglaNegocioException` con código estable y mensaje para el usuario.
 - React: lo reutilizable va en `src/componentes`, las pantallas en `src/paginas`. Nada de `fetch` fuera de `src/api`.
