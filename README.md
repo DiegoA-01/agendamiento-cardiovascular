@@ -14,13 +14,27 @@ Aplicación web para programar, consultar y cancelar citas médicas del Institut
 
 ## Arranque
 
+Primero copie `.env.example` como `.env` y escriba un `JWT_SECRETO` de 32 caracteres o más.
+
+### Con Docker
+
+Solo necesita Docker. Construye las imágenes `citas-api` y `citas-web`, y levanta todo:
+
+```
+docker compose up -d --build --wait
+```
+
+Abra <http://localhost:8088>. Para apagarlo, `docker compose down`. Los datos se conservan;
+`docker compose down -v` también los borra.
+
+### Para desarrollar
+
 Necesita JDK 25, Node 24 y Docker.
 
-1. Copie `.env.example` como `.env` y escriba un `JWT_SECRETO` de 32 caracteres o más.
-2. Inicie la base de datos: `docker compose up -d`
-3. Inicie la API: `cd backend` y `./mvnw spring-boot:run` (en Windows, `.\mvnw.cmd spring-boot:run`)
-4. En otra terminal, inicie la interfaz: `cd frontend`, `npm install` y `npm run dev`
-5. Abra <http://localhost:5173>
+1. Inicie solo la base de datos: `docker compose up -d postgres`
+2. Inicie la API: `cd backend` y `./mvnw spring-boot:run` (en Windows, `.\mvnw.cmd spring-boot:run`)
+3. En otra terminal, inicie la interfaz: `cd frontend`, `npm install` y `npm run dev`
+4. Abra <http://localhost:5173>
 
 PostgreSQL queda en el puerto 5433 para no chocar con una instalación local.
 
@@ -39,6 +53,7 @@ PostgreSQL queda en el puerto 5433 para no chocar con una instalación local.
 | Funcionales, en Chrome y con todo encendido | `frontend` | `npm run test:funcionales` |
 
 Las funcionales arrancan la API y la interfaz si no están encendidas. Para usar Edge: `NAVEGADOR=msedge`.
+Para probar la instalación de Docker: `URL_WEB=http://localhost:8088`.
 GitLab CI corre las demás, el lint, la compilación y una búsqueda de secretos en el historial.
 
 ## API
