@@ -7,21 +7,28 @@ type Props = { inicio: string; navegacion?: ReactNode; cuenta?: ReactNode; child
 export function Marco({ inicio, navegacion, cuenta, children }: Props) {
   return (
     <>
+      <a className="saltar" href="#contenido">
+        Ir al contenido
+      </a>
       <header className="barra">
-        <Link to={inicio} className="marca">
-          <img src="/icono.svg" alt="" width="28" height="28" />
-          <span>
-            Consulta Externa <small>Instituto Cardiovascular</small>
-          </span>
-        </Link>
-        {navegacion && (
-          <nav className="barra-nav" aria-label="Principal">
-            {navegacion}
-          </nav>
-        )}
-        {cuenta && <div className="barra-cuenta">{cuenta}</div>}
+        <div className="barra-interior">
+          <Link to={inicio} className="marca">
+            <img src="/icono.svg" alt="" width="28" height="28" />
+            <span>
+              Consulta Externa <small>Instituto Cardiovascular</small>
+            </span>
+          </Link>
+          {navegacion && (
+            <nav className="barra-nav" aria-label="Principal">
+              {navegacion}
+            </nav>
+          )}
+          {cuenta && <div className="barra-cuenta">{cuenta}</div>}
+        </div>
       </header>
-      <main className="lienzo">{children}</main>
+      <main id="contenido" tabIndex={-1} className="lienzo">
+        {children}
+      </main>
     </>
   );
 }

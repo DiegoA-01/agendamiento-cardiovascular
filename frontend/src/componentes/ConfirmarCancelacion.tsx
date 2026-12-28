@@ -30,10 +30,10 @@ export function ConfirmarCancelacion({ inicio, detalle, cancelar, alCerrar }: Pr
       acciones={
         <>
           <Boton variante="secundario" onClick={alCerrar}>
-            Conservar la cita
+            Conservar cita
           </Boton>
           <Boton variante="peligro" ocupado={enviando} onClick={confirmar}>
-            {enviando ? 'Cancelando…' : 'Cancelar la cita'}
+            {enviando ? 'Cancelando…' : 'Sí, cancelar'}
           </Boton>
         </>
       }

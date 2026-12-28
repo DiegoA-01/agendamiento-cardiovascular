@@ -36,14 +36,14 @@ export function SelectorSemana({ fecha, hoy, alCambiar, bloqueo, detalle, permit
         <div>
           <button
             type="button"
-            className="boton-flecha"
+            className="boton-icono"
             aria-label="Semana anterior"
             disabled={enPrimeraSemana}
             onClick={() => moverSemana(-7)}
           >
             <Flecha giro={180} />
           </button>
-          <button type="button" className="boton-flecha" aria-label="Semana siguiente" onClick={() => moverSemana(7)}>
+          <button type="button" className="boton-icono" aria-label="Semana siguiente" onClick={() => moverSemana(7)}>
             <Flecha giro={0} />
           </button>
         </div>

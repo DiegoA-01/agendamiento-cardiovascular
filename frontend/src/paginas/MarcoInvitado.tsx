@@ -1,7 +1,9 @@
-import { Link, NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Boton } from '../componentes/Boton';
 import { Marco } from '../componentes/Marco';
 
 export function MarcoInvitado() {
+  const navegar = useNavigate();
   return (
     <Marco
       inicio="/invitado"
@@ -16,7 +18,9 @@ export function MarcoInvitado() {
       cuenta={
         <>
           <span>Invitado</span>
-          <Link to="/">Salir</Link>
+          <Boton variante="secundario" onClick={() => navegar('/')}>
+            Salir
+          </Boton>
         </>
       }
     >

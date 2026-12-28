@@ -25,6 +25,8 @@ import { useRecurso } from '../utilidades/useRecurso';
 
 const REFRESCAR_AGENDA_MS = 60_000;
 
+const contarCitas = (cantidad: number) => `${cantidad} ${cantidad === 1 ? 'cita' : 'citas'}`;
+
 export function AgendaMedico() {
   const { sesion, salir } = useSesion();
   if (!sesion) return <Navigate to="/" replace />;
@@ -88,7 +90,11 @@ function Agenda({ sesion }: { sesion: Sesion }) {
       <div className="titulo">
         <div>
           <h1>Mi agenda</h1>
-          <p>{sesion.medico.especialidad}, citas de {sesion.medico.duracionMinutos} minutos</p>
+          <p>
+            {semana.datos
+              ? `${contarCitas(programadas(fecha))} ${fecha === hoy ? 'hoy' : 'este día'}, ${contarCitas(totalSemana)} en la semana`
+              : `${sesion.medico.especialidad}, citas de ${sesion.medico.duracionMinutos} minutos`}
+          </p>
         </div>
         {fecha !== hoy && (
           <Boton variante="secundario" onClick={() => setFecha(hoy)}>
@@ -103,32 +109,23 @@ function Agenda({ sesion }: { sesion: Sesion }) {
         </Aviso>
       )}
 
-      <section className="panel" aria-label="Semana">
+      <section className="hoja" aria-label="Agenda de la semana">
         <SelectorSemana
           fecha={fecha}
           hoy={hoy}
           alCambiar={setFecha}
           permitePasado
-          detalle={(dia) => (semana.datos ? `${programadas(dia)} ${programadas(dia) === 1 ? 'cita' : 'citas'}` : '…')}
+          detalle={(dia) =>
+            semana.datos ? (
+              <>
+                {programadas(dia)}
+                <i className="dia-unidad">{programadas(dia) === 1 ? ' cita' : ' citas'}</i>
+              </>
+            ) : (
+              '…'
+            )
+          }
         />
-      </section>
-
-      <dl className="cifras">
-        <div>
-          <dt>{fecha === hoy ? 'Próxima cita de hoy' : 'Primera cita del día'}</dt>
-          <dd>{proxima ? hora(proxima.inicio) : '—'}</dd>
-        </div>
-        <div>
-          <dt>Citas del día</dt>
-          <dd>{semana.datos ? programadas(fecha) : '—'}</dd>
-        </div>
-        <div>
-          <dt>Citas de la semana</dt>
-          <dd>{semana.datos ? totalSemana : '—'}</dd>
-        </div>
-      </dl>
-
-      <section className="panel">
         <h2>{mayusculaInicial(fechaLarga(fecha))}</h2>
         {semana.cargando && <Carga filas={3} />}
         {semana.datos && delDia.length === 0 && <p className="vacio">No hay citas para este día.</p>}
@@ -139,7 +136,6 @@ function Agenda({ sesion }: { sesion: Sesion }) {
                 <th scope="col">Hora</th>
                 <th scope="col">Paciente</th>
                 <th scope="col">Motivo de consulta</th>
-                <th scope="col">EPS</th>
                 <th scope="col">Estado</th>
                 <th scope="col">
                   <span className="solo-lector">Acción</span>
@@ -150,7 +146,7 @@ function Agenda({ sesion }: { sesion: Sesion }) {
               {delDia.map((cita) => (
                 <tr key={cita.id} data-estado={cita.estado} data-proxima={cita === proxima || undefined}>
                   <td data-campo="hora">
-                    <b>{hora(cita.inicio)}</b>
+                    <b>{hora(cita.inicio)}</b>{' '}
                     <small>a {hora(cita.fin)}</small>
                   </td>
                   <td data-campo="paciente">
@@ -160,7 +156,6 @@ function Agenda({ sesion }: { sesion: Sesion }) {
                   <td data-campo="motivo">
                     <span>{cita.motivo ?? '—'}</span>
                   </td>
-                  <td data-campo="eps">{cita.paciente.eps ?? '—'}</td>
                   <td data-campo="estado">
                     <EstadoCita estado={cita.estado} />
                   </td>
@@ -172,15 +167,6 @@ function Agenda({ sesion }: { sesion: Sesion }) {
                     >
                       Ver datos
                     </Boton>
-                    {cita.estado === 'PROGRAMADA' && cita.inicio > ahora && (
-                      <Boton
-                        variante="peligro"
-                        aria-label={`Cancelar la cita de ${nombreCompleto(cita.paciente)}`}
-                        onClick={() => setPorCancelar(cita)}
-                      >
-                        Cancelar
-                      </Boton>
-                    )}
                   </td>
                 </tr>
               ))}
@@ -189,7 +175,20 @@ function Agenda({ sesion }: { sesion: Sesion }) {
         )}
       </section>
 
-      {abierta && <DetalleCita cita={abierta} alCerrar={() => setAbierta(undefined)} />}
+      {abierta && (
+        <DetalleCita
+          cita={abierta}
+          alCerrar={() => setAbierta(undefined)}
+          alCancelar={
+            abierta.estado === 'PROGRAMADA' && abierta.inicio > ahora
+              ? () => {
+                  setAbierta(undefined);
+                  setPorCancelar(abierta);
+                }
+              : undefined
+          }
+        />
+      )}
 
       {porCancelar && (
         <ConfirmarCancelacion

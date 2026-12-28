@@ -39,6 +39,14 @@ autorización de tratamiento de datos personales (Ley 1581 de 2012).
 - El ingreso no limita intentos fallidos. Debe resolverse antes de producción.
 - Un token emitido sigue siendo válido hasta vencer, aunque el médico cierre sesión.
 
+## Criterios de la interfaz
+
+- Un solo botón (`Boton`), de 180 × 44 en escritorio. En el celular ocupa el ancho de su contenedor.
+- Lo que interrumpe el recorrido va en la ventana flotante (`Dialogo`): datos del paciente, ingreso del médico,
+  detalle y cancelación. En el celular sube desde abajo. Tocar afuera no la cierra, para no perder lo escrito.
+- El color de acento solo marca la acción principal y lo elegido. Las horas ocupadas van en gris y tachadas.
+- Se revisa a 1440, 768, 390 y 320 píxeles de ancho.
+
 ## Arquitectura: monolito modular
 
 Un solo desplegable, dividido en un módulo por tabla. Las relaciones entre módulos se guardan por

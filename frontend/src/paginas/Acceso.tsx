@@ -1,73 +1,77 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { ErrorApi } from '../api/cliente';
+import { api } from '../api/cliente';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../componentes/Boton';
-import { Campo } from '../componentes/Campo';
+import { Carga } from '../componentes/Carga';
 import { Marco } from '../componentes/Marco';
+import { VentanaIngreso } from '../componentes/VentanaIngreso';
 import { useSesion } from '../sesion/Sesion';
+import { resumirHorarios } from '../utilidades/horarios';
+import { useRecurso } from '../utilidades/useRecurso';
+
+async function medicosConHorario() {
+  const medicos = await api.medicos();
+  return Promise.all(medicos.map(async (medico) => ({ ...medico, horarios: await api.horarios(medico.id) })));
+}
 
 export function Acceso() {
-  const { sesion, vencida, ingresar } = useSesion();
+  const { sesion, vencida } = useSesion();
   const navegar = useNavigate();
-  const [correo, setCorreo] = useState('');
-  const [clave, setClave] = useState('');
-  const [error, setError] = useState<ErrorApi>();
-  const [enviando, setEnviando] = useState(false);
+  const [ingresando, setIngresando] = useState(vencida);
+  const medicos = useRecurso('medicos-con-horario', medicosConHorario);
 
   if (sesion) return <Navigate to="/medico" replace />;
 
-  async function enviar(evento: FormEvent) {
-    evento.preventDefault();
-    setEnviando(true);
-    setError(undefined);
-    try {
-      await ingresar(correo, clave);
-    } catch (causa) {
-      setError(causa as ErrorApi);
-      setClave('');
-      setEnviando(false);
-    }
-  }
-
   return (
-    <Marco inicio="/">
+    <Marco
+      inicio="/"
+      cuenta={
+        <Boton variante="secundario" onClick={() => setIngresando(true)}>
+          Soy médico
+        </Boton>
+      }
+    >
       <div className="acceso">
-        <section className="acceso-invitado">
+        <section className="acceso-inicio">
           <h1>Agende su cita médica</h1>
           <p>Elija médico, día y hora. No necesita crear una cuenta.</p>
-          <Boton onClick={() => navegar('/invitado')}>Entrar como invitado</Boton>
-          <Boton variante="texto" onClick={() => navegar('/invitado/mi-cita')}>
-            Consultar o cancelar una cita
-          </Boton>
-        </section>
-        <section className="panel">
-          <h2>Ingreso para médicos</h2>
-          {vencida && !error && <Aviso>Su sesión venció. Ingrese de nuevo.</Aviso>}
-          {error && Object.keys(error.errores).length === 0 && <Aviso tipo="error">{error.message}</Aviso>}
-          <form onSubmit={enviar} noValidate>
-            <Campo
-              etiqueta="Correo"
-              type="email"
-              autoComplete="username"
-              value={correo}
-              onChange={(e) => setCorreo(e.target.value)}
-              error={error?.errores.correo}
-            />
-            <Campo
-              etiqueta="Contraseña"
-              type="password"
-              autoComplete="current-password"
-              value={clave}
-              onChange={(e) => setClave(e.target.value)}
-              error={error?.errores.clave}
-            />
-            <Boton type="submit" variante="secundario" ocupado={enviando}>
-              {enviando ? 'Ingresando…' : 'Ingresar'}
+          <div className="acciones">
+            <Boton onClick={() => navegar('/invitado')}>Entrar como invitado</Boton>
+            <Boton variante="secundario" onClick={() => navegar('/invitado/mi-cita')}>
+              Consultar mi cita
             </Boton>
-          </form>
+          </div>
+        </section>
+        <section>
+          <h2>Horarios de atención</h2>
+          {medicos.cargando && <Carga filas={4} />}
+          {medicos.error && !medicos.datos && (
+            <Aviso
+              tipo="error"
+              accion={
+                <Boton variante="secundario" onClick={medicos.recargar}>
+                  Reintentar
+                </Boton>
+              }
+            >
+              {medicos.error.message}
+            </Aviso>
+          )}
+          <ul className="horarios">
+            {medicos.datos?.map((medico) => (
+              <li key={medico.id}>
+                <b>{medico.nombre}</b>
+                <span>{medico.especialidad}</span>
+                {resumirHorarios(medico.horarios).map((franja) => (
+                  <span key={franja}>{franja}</span>
+                ))}
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
+      {ingresando && <VentanaIngreso alCerrar={() => setIngresando(false)} />}
     </Marco>
   );
 }

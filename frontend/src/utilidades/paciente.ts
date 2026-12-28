@@ -8,6 +8,6 @@ export const nombreGenero = (genero: Genero | null) => (genero ? GENEROS[genero]
 
 export const edadEnAnios = (edad: number | null) => (edad === null ? null : `${edad} ${edad === 1 ? 'año' : 'años'}`);
 
-/** "34 años, femenino". */
-export const resumenPaciente = ({ edad, genero }: PacienteAgenda) =>
-  [edadEnAnios(edad), nombreGenero(genero)?.toLowerCase()].filter(Boolean).join(', ');
+/** "34 años, femenino, EPS Sura". */
+export const resumenPaciente = ({ edad, genero, eps }: PacienteAgenda) =>
+  [edadEnAnios(edad), nombreGenero(genero)?.toLowerCase(), eps].filter(Boolean).join(', ');
