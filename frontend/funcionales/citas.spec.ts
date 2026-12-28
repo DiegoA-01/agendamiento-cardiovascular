@@ -1,0 +1,122 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Cada prueba cancela las citas que crea, así que se pueden repetir. Los datos son inventados. */
+const MEDICO = 'Óscar Pinzón';
+const CORREO = 'oscar.pinzon@citas.test';
+const DOCUMENTO = '10200300';
+
+function claveInicial(): string {
+  if (process.env.MEDICOS_CLAVE_INICIAL) return process.env.MEDICOS_CLAVE_INICIAL;
+  const linea = /^MEDICOS_CLAVE_INICIAL=(.+)$/m.exec(readFileSync('../.env', 'utf8'));
+  if (!linea?.[1]) throw new Error('Falta MEDICOS_CLAVE_INICIAL en el .env');
+  return linea[1].trim();
+}
+
+async function abrirSemanaSiguiente(pagina: Page) {
+  await pagina.goto('/');
+  await pagina.getByRole('button', { name: 'Entrar como invitado' }).click();
+  await pagina.getByRole('radio', { name: MEDICO }).check();
+  await pagina.getByRole('button', { name: 'Semana siguiente' }).click();
+  await pagina.getByRole('group', { name: 'Día' }).getByRole('button', { name: /^miércoles/ }).click();
+  await expect(horas(pagina).first()).toBeVisible();
+}
+
+const horas = (pagina: Page) => pagina.getByRole('group', { name: 'Hora' }).getByRole('button');
+
+async function elegirPrimeraLibre(pagina: Page): Promise<string> {
+  const libre = horas(pagina).filter({ hasText: 'Disponible' }).first();
+  const texto = await libre.locator('b').innerText();
+  await libre.click();
+  return texto;
+}
+
+async function llenarPaciente(pagina: Page) {
+  await pagina.getByLabel('Documento').fill(DOCUMENTO);
+  await pagina.getByLabel('Nombre completo').fill('Paciente De Prueba');
+  await pagina.getByLabel('Teléfono').fill('300 000 0000');
+}
+
+async function agendar(pagina: Page): Promise<{ hora: string; codigo: string }> {
+  const hora = await elegirPrimeraLibre(pagina);
+  await llenarPaciente(pagina);
+  await pagina.getByRole('button', { name: 'Agendar cita' }).click();
+  await expect(pagina.getByRole('heading', { name: 'Cita agendada' })).toBeVisible();
+  return { hora, codigo: await pagina.locator('.codigo').innerText() };
+}
+
+async function cancelarComoInvitado(pagina: Page, codigo: string) {
+  await pagina.goto('/invitado/mi-cita');
+  await pagina.getByLabel('Documento del paciente').fill(DOCUMENTO);
+  await pagina.getByLabel('Código de la cita').fill(codigo);
+  await pagina.getByRole('button', { name: 'Buscar cita' }).click();
+  await pagina.getByRole('button', { name: 'Cancelar esta cita' }).click();
+  await pagina.getByRole('dialog').getByRole('button', { name: 'Cancelar la cita' }).click();
+  await expect(pagina.getByText('La cita está cancelada')).toBeVisible();
+}
+
+test('el invitado agenda, la hora queda ocupada, y al cancelar se libera', async ({ page }) => {
+  await abrirSemanaSiguiente(page);
+  const { hora, codigo } = await agendar(page);
+
+  await abrirSemanaSiguiente(page);
+  const cupo = horas(page).filter({ hasText: hora });
+  await expect(cupo).toContainText('Ocupada');
+  await expect(cupo).toBeDisabled();
+
+  await cancelarComoInvitado(page, codigo);
+  await abrirSemanaSiguiente(page);
+  await expect(horas(page).filter({ hasText: hora })).toContainText('Disponible');
+});
+
+test('si dos personas eligen la misma hora, solo la primera la obtiene', async ({ page, browser }) => {
+  const otra = await (await browser.newContext()).newPage();
+  await abrirSemanaSiguiente(page);
+  await abrirSemanaSiguiente(otra);
+  await elegirPrimeraLibre(otra);
+  await llenarPaciente(otra);
+
+  const { hora, codigo } = await agendar(page);
+  await otra.getByRole('button', { name: 'Agendar cita' }).click();
+
+  await expect(otra.getByRole('alert')).toHaveText('Esa hora ya está ocupada. Elija otra.');
+  await expect(horas(otra).filter({ hasText: hora })).toBeDisabled();
+  await cancelarComoInvitado(page, codigo);
+});
+
+test('los datos inválidos se señalan en su campo', async ({ page }) => {
+  await abrirSemanaSiguiente(page);
+  await elegirPrimeraLibre(page);
+  await page.getByLabel('Documento').fill('12');
+  await page.getByRole('button', { name: 'Agendar cita' }).click();
+
+  await expect(page.getByLabel('Documento')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('Escriba el nombre completo: de 5 a 120 letras.')).toBeVisible();
+});
+
+test('el médico ingresa, ve la cita en su agenda y la cancela', async ({ page }) => {
+  await abrirSemanaSiguiente(page);
+  const { hora } = await agendar(page);
+
+  await page.goto('/');
+  await page.getByLabel('Correo').fill(CORREO);
+  await page.getByLabel('Contraseña').fill('no-es-la-clave');
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos.');
+
+  await page.getByLabel('Contraseña').fill(claveInicial());
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page.getByRole('heading', { name: 'Mi agenda' })).toBeVisible();
+  await page.getByRole('button', { name: 'Semana siguiente' }).click();
+  await page.getByRole('group', { name: 'Día' }).getByRole('button', { name: /^miércoles/ }).click();
+
+  const fila = page.getByRole('row').filter({ hasText: 'Programada' }).filter({ hasText: hora });
+  await expect(fila).toContainText('Paciente De Prueba');
+  await fila.getByRole('button', { name: /^Cancelar la cita de/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar la cita' }).click();
+  await expect(fila).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await page.goto('/medico');
+  await expect(page.getByRole('heading', { name: 'Ingreso para médicos' })).toBeVisible();
+});
