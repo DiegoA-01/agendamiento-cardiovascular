@@ -62,7 +62,10 @@ function Agenda({ sesion }: { sesion: Sesion }) {
 
   const programadas = (dia: string) =>
     semana.datos?.filter((cita) => cita.estado === 'PROGRAMADA' && cita.inicio.startsWith(dia)).length ?? 0;
-  const delDia = semana.datos?.filter((cita) => cita.inicio.startsWith(fecha)) ?? [];
+  // Las canceladas van al final: el médico necesita ver primero a quién atiende.
+  const delDia = (semana.datos ?? [])
+    .filter((cita) => cita.inicio.startsWith(fecha))
+    .sort((a, b) => Number(a.estado === 'CANCELADA') - Number(b.estado === 'CANCELADA'));
   const totalSemana = semana.datos?.filter((cita) => cita.estado === 'PROGRAMADA').length ?? 0;
   const ahora = ahoraEnBogota();
   const proxima = delDia.find((cita) => cita.estado === 'PROGRAMADA' && cita.fin > ahora);
