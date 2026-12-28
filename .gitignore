@@ -52,3 +52,6 @@ frontend/coverage/
 .taste-skill/
 frontend/test-results/
 frontend/playwright-report/
+
+### Entrega ###
+entrega/
