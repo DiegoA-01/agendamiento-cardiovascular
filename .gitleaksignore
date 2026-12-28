@@ -1,0 +1,2 @@
+# Falso positivo: JWT_SECRETO esta vacio y la regla toma la linea siguiente.
+3696f5f9fae8c001a14ad7ed23574a4a356caec6:.env.example:generic-api-key:6

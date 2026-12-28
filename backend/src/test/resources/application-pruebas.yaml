@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${DB_URL_PRUEBAS:jdbc:postgresql://localhost:5433/citas_pruebas}
+
+app:
+  jwt:
+    secreto: secreto-exclusivo-de-las-pruebas-automaticas
+    duracion: 10m
+  medicos:
+    clave-inicial: clave-de-pruebas

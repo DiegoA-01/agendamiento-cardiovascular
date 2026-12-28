@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: citas-cardiovascular
+  config:
+    # El .env de la raíz sirve si se arranca desde backend/ o desde la raíz.
+    import:
+      - "optional:file:../.env[.properties]"
+      - "optional:file:.env[.properties]"
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/citas}
+    username: ${DB_USUARIO:citas}
+    password: ${DB_CLAVE}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+app:
+  jwt:
+    secreto: ${JWT_SECRETO}
+    duracion: ${JWT_DURACION:10m}
+  medicos:
+    clave-inicial: ${MEDICOS_CLAVE_INICIAL:}

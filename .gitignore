@@ -1,6 +1,6 @@
 HELP.md
 target/
-.mvn/wrapper/maven-wrapper.jar
+backend/.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
@@ -49,3 +49,9 @@ node_modules/
 frontend/dist/
 frontend/coverage/
 *.tsbuildinfo
+.taste-skill/
+frontend/test-results/
+frontend/playwright-report/
+
+### Entrega ###
+entrega/
