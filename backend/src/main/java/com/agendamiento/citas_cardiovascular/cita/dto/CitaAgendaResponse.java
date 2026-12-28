@@ -13,6 +13,7 @@ public record CitaAgendaResponse(
         LocalDateTime fin,
         EstadoCita estado,
         String motivo,
+        String observacion,
         DatosPaciente paciente) {
 
     public record DatosPaciente(
@@ -34,6 +35,7 @@ public record CitaAgendaResponse(
                 cita.getFin(),
                 cita.getEstado(),
                 cita.getMotivo(),
+                cita.getObservacion(),
                 new DatosPaciente(
                         paciente.documento(),
                         paciente.nombres(),

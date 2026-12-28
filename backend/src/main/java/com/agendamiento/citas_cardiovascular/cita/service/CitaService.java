@@ -1,11 +1,13 @@
 package com.agendamiento.citas_cardiovascular.cita.service;
 
+import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.IdentificarCitaRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.PacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
-import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
 import com.agendamiento.citas_cardiovascular.cita.entity.Paciente;
 import com.agendamiento.citas_cardiovascular.cita.repository.CitaRepository;
 import com.agendamiento.citas_cardiovascular.compartido.error.ReglaNegocioException;
@@ -68,17 +70,56 @@ public class CitaService {
         Medico medico = medicoService.obtener(solicitud.medicoId());
         LocalDateTime ahora = LocalDateTime.now(reloj);
         LocalDateTime inicio = solicitud.inicio().truncatedTo(ChronoUnit.MINUTES);
-        LocalDateTime fin = inicio.plus(medico.getEspecialidad().getDuracionCita());
 
         exigirAnticipacion(inicio, ahora);
-        exigirHorario(medico, inicio, fin);
-        if (!repositorio.buscarCruces(medico.getId(), inicio, fin, EstadoCita.CANCELADA).isEmpty()) {
-            throw horaOcupada();
-        }
+        return crear(medico, inicio, solicitud.paciente(), solicitud.motivo(), ahora);
+    }
 
-        Cita cita = new Cita(generadorCodigo.nuevo(), medico.getId(), inicio, fin,
-                normalizar(solicitud.paciente()), solicitud.motivo().strip(), ahora);
-        return CitaResponse.de(guardar(cita), medico);
+    /**
+     * Agenda a un paciente que el médico va a atender en una hora libre, por ejemplo la de alguien que no llegó.
+     *
+     * <p>Cumple las mismas reglas que {@link #programar}, menos la anticipación: el paciente ya está presente.
+     *
+     * @throws ReglaNegocioException si la hora ya terminó, está fuera del turno o está ocupada
+     */
+    @Transactional
+    public CitaResponse atenderEnHoraLibre(Long medicoId, AtenderPacienteRequest solicitud) {
+        Medico medico = medicoService.obtener(medicoId);
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+        LocalDateTime inicio = solicitud.inicio().truncatedTo(ChronoUnit.MINUTES);
+
+        exigirSinTerminar(inicio.plus(medico.getEspecialidad().getDuracionCita()), ahora);
+        return crear(medico, inicio, solicitud.paciente(), solicitud.motivo(), ahora);
+    }
+
+    /**
+     * Guarda la observación del médico. Si informa que el paciente no llegó o llegó tarde, la hora queda libre.
+     *
+     * @throws ReglaNegocioException si la cita es de otro médico o si la novedad no corresponde
+     */
+    @Transactional
+    public Cita observar(Long medicoId, Long citaId, ObservacionRequest solicitud) {
+        Cita cita = deLaAgenda(medicoId, citaId);
+        cita.observar(solicitud.novedad(), solicitud.observacion().strip(), LocalDateTime.now(reloj));
+        return cita;
+    }
+
+    /**
+     * Adelanta una cita a una hora libre anterior del mismo día.
+     *
+     * <p>No exige anticipación: el médico lo acuerda antes con el paciente.
+     *
+     * @throws ReglaNegocioException si la hora ya terminó, está fuera del turno o está ocupada
+     */
+    @Transactional
+    public Cita adelantar(Long medicoId, Long citaId, AdelantarCitaRequest solicitud) {
+        Cita cita = deLaAgenda(medicoId, citaId);
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+
+        cita.adelantar(solicitud.inicio().truncatedTo(ChronoUnit.MINUTES), ahora);
+        exigirSinTerminar(cita.getFin(), ahora);
+        exigirHorario(medicoService.obtener(medicoId), cita.getInicio(), cita.getFin());
+        return guardar(cita);
     }
 
     /**
@@ -110,8 +151,7 @@ public class CitaService {
      */
     @Transactional
     public Cita cancelarComoMedico(Long medicoId, Long citaId) {
-        Cita cita = repositorio.findByIdAndMedicoId(citaId, medicoId).orElseThrow(() -> new ReglaNegocioException(
-                HttpStatus.NOT_FOUND, "CITA_NO_ENCONTRADA", "No encontramos esa cita en su agenda."));
+        Cita cita = deLaAgenda(medicoId, citaId);
         cita.cancelar(LocalDateTime.now(reloj));
         return cita;
     }
@@ -130,6 +170,31 @@ public class CitaService {
         }
         return repositorio.findByMedicoIdAndInicioGreaterThanEqualAndInicioLessThanOrderByInicio(
                 medicoId, desde.atStartOfDay(), hasta.plusDays(1).atStartOfDay());
+    }
+
+    private Cita deLaAgenda(Long medicoId, Long citaId) {
+        return repositorio.findByIdAndMedicoId(citaId, medicoId).orElseThrow(() -> new ReglaNegocioException(
+                HttpStatus.NOT_FOUND, "CITA_NO_ENCONTRADA", "No encontramos esa cita en su agenda."));
+    }
+
+    /** Pasos comunes a toda cita nueva: horario, cruces y guardado. */
+    private CitaResponse crear(
+            Medico medico, LocalDateTime inicio, PacienteRequest paciente, String motivo, LocalDateTime ahora) {
+        LocalDateTime fin = inicio.plus(medico.getEspecialidad().getDuracionCita());
+        exigirHorario(medico, inicio, fin);
+        if (!repositorio.buscarCruces(medico.getId(), inicio, fin).isEmpty()) {
+            throw horaOcupada();
+        }
+        Cita cita = new Cita(
+                generadorCodigo.nuevo(), medico.getId(), inicio, fin, normalizar(paciente), motivo.strip(), ahora);
+        return CitaResponse.de(guardar(cita), medico);
+    }
+
+    /** Una hora que ya empezó se puede aprovechar mientras no haya terminado. */
+    private void exigirSinTerminar(LocalDateTime fin, LocalDateTime ahora) {
+        if (!fin.isAfter(ahora)) {
+            throw rechazo("HORA_TERMINADA", "Esa hora ya terminó. Elija otra.");
+        }
     }
 
     /** RN-01. Exactamente dos horas se acepta. Una hora pasada tiene su propio mensaje. */

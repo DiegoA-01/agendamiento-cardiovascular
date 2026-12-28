@@ -41,6 +41,9 @@ import org.springframework.test.web.servlet.ResultActions;
 class CitasIT {
 
     private static final String DOCTOR = "oscar.pinzon@citas.test";
+    private static final String PACIENTE = """
+            {"documento": "10.200.300", "nombres": "Paciente", "apellidos": "De Prueba", "telefono": "300 000 0000",
+             "correo": "paciente@citas.test", "edad": 34, "genero": "FEMENINO", "eps": "EPS De Prueba"}""";
     private static final String OTRA_DOCTORA = "marcela.afanador@citas.test";
 
     @TestConfiguration
@@ -138,7 +141,9 @@ class CitasIT {
     void laAgendaExigeToken() throws Exception {
         mvc.perform(get("/api/agenda").param("desde", LUNES.toString()).param("hasta", LUNES.toString()))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/agenda/citas/1/cancelacion")).andExpect(status().isUnauthorized());
+        for (String ruta : List.of("/1/cancelacion", "/1/observacion", "/1/adelanto", "")) {
+            mvc.perform(post("/api/agenda/citas" + ruta)).andExpect(status().isUnauthorized());
+        }
     }
 
     @Test
@@ -158,6 +163,43 @@ class CitasIT {
         cancelar(ajeno, id).andExpect(status().isNotFound());
         cancelar(propio, id).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADA"));
         cancelar(propio, id).andExpect(status().isConflict());
+    }
+
+    @Test
+    void siElPacienteNoLlegaElMedicoAdelantaOtraCitaYAtiendeANuevo() throws Exception {
+        agendar(LUNES.atTime(8, 0));
+        agendar(LUNES.atTime(8, 30));
+        reloj.ponerEn(LUNES.atTime(8, 10));
+        String token = ingresar(DOCTOR);
+        List<Integer> ids = JsonPath.read(cuerpo(agenda(token)), "$[*].id");
+
+        comoMedico(token, "/api/agenda/citas/" + ids.get(1) + "/adelanto", "{\"inicio\": \"2026-03-30T08:00:00\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("HORA_OCUPADA"));
+        String novedad = "{\"novedad\": \"NO_ASISTIO\", \"observacion\": \"No se presentó\"}";
+        comoMedico(ingresar(OTRA_DOCTORA), "/api/agenda/citas/" + ids.get(0) + "/observacion", novedad)
+                .andExpect(status().isNotFound());
+        comoMedico(token, "/api/agenda/citas/" + ids.get(0) + "/observacion", novedad)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("NO_ASISTIO"))
+                .andExpect(jsonPath("$.observacion").value("No se presentó"));
+
+        comoMedico(token, "/api/agenda/citas/" + ids.get(1) + "/adelanto", "{\"inicio\": \"2026-03-30T08:00:00\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fin").value("2026-03-30T08:30:00"));
+        String otroPaciente = """
+                {"inicio": "2026-03-30T08:30:00", "motivo": "Control de prueba", "paciente": %s}""".formatted(PACIENTE);
+        comoMedico(token, "/api/agenda/citas", otroPaciente).andExpect(status().isCreated());
+        comoMedico(token, "/api/agenda/citas", otroPaciente).andExpect(status().isConflict());
+    }
+
+    @Test
+    void elInvitadoNoVeLaObservacion() throws Exception {
+        String codigo = JsonPath.read(cuerpo(agendar(LUNES.atTime(8, 0))), "$.codigo");
+        String token = ingresar(DOCTOR);
+        Integer id = JsonPath.read(cuerpo(agenda(token)), "$[0].id");
+        comoMedico(token, "/api/agenda/citas/" + id + "/observacion", "{\"observacion\": \"Nota reservada\"}")
+                .andExpect(status().isOk());
+        enviar("/api/citas/consulta", identificacion("10200300", codigo)).andExpect(status().isOk())
+                .andExpect(content().string(Matchers.not(Matchers.containsString("reservada"))));
     }
 
     @Test
@@ -194,10 +236,7 @@ class CitasIT {
         return enviar("/api/citas", """
                 {"medicoId": %d, "inicio": "%s",
                  "motivo": "Control de prueba",
-                 "paciente": {"documento": "10.200.300", "nombres": "Paciente", "apellidos": "De Prueba",
-                              "telefono": "300 000 0000", "correo": "paciente@citas.test", "edad": 34,
-                              "genero": "FEMENINO", "eps": "EPS De Prueba"}}"""
-                .formatted(medicoId, inicio));
+                 "paciente": %s}""".formatted(medicoId, inicio, PACIENTE));
     }
 
     private ResultActions disponibilidad() throws Exception {
@@ -219,6 +258,11 @@ class CitasIT {
 
     private ResultActions cancelar(String token, Integer id) throws Exception {
         return mvc.perform(post("/api/agenda/citas/{id}/cancelacion", id).header("Authorization", "Bearer " + token));
+    }
+
+    private ResultActions comoMedico(String token, String ruta, String json) throws Exception {
+        return mvc.perform(post(ruta).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     private ResultActions enviar(String ruta, String json) throws Exception {
