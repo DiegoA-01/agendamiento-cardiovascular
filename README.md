@@ -54,7 +54,8 @@ PostgreSQL queda en el puerto 5433 para no chocar con una instalación local.
 
 Las funcionales arrancan la API y la interfaz si no están encendidas. Para usar Edge: `NAVEGADOR=msedge`.
 Para probar la instalación de Docker: `URL_WEB=http://localhost:8088`.
-GitLab CI corre las demás, el lint, la compilación y una búsqueda de secretos en el historial.
+La integración continua corre las demás, el lint, la compilación y una búsqueda de secretos en el historial.
+Está en GitHub Actions (`.github/workflows/ci.yml`) y en GitLab CI (`.gitlab-ci.yml`), con las mismas validaciones.
 
 ## API
 
