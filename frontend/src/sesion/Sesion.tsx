@@ -15,6 +15,7 @@ type Valor = {
 
 const Contexto = createContext<Valor | null>(null);
 
+/** Recupera la sesión al recargar la página, solo si aún no ha vencido. */
 function leerGuardada(): Sesion | null {
   try {
     const sesion = JSON.parse(sessionStorage.getItem(LLAVE) ?? 'null') as Sesion | null;
@@ -24,6 +25,10 @@ function leerGuardada(): Sesion | null {
   }
 }
 
+/**
+ * Guarda la sesión del médico y la cierra sola cuando vence el token.
+ * El invitado no tiene sesión. La seguridad real está en la API: esto solo decide qué se muestra.
+ */
 export function ProveedorSesion({ children }: { children: ReactNode }) {
   const [sesion, setSesion] = useState(leerGuardada);
   const [vencida, setVencida] = useState(false);
@@ -56,6 +61,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   return <Contexto value={valor}>{children}</Contexto>;
 }
 
+/** Sesión actual y acciones para ingresar, salir o darla por vencida. */
 export function useSesion(): Valor {
   const valor = use(Contexto);
   if (!valor) throw new Error('useSesion necesita ProveedorSesion');

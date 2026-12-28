@@ -20,9 +20,11 @@ type Props = {
   permitePasado?: boolean;
 };
 
+/** Semana de lunes a domingo. La comparten el invitado, que no puede ir al pasado, y el médico, que sí. */
 export function SelectorSemana({ fecha, hoy, alCambiar, bloqueo, detalle, permitePasado = false }: Props) {
   const enPrimeraSemana = !permitePasado && lunesDe(fecha) <= lunesDe(hoy);
 
+  /** Conserva el mismo día de la semana, o pasa al primero que se pueda elegir. */
   function moverSemana(dias: number) {
     const destino = sumarDias(fecha, dias);
     const candidatos = [destino, ...semanaDe(destino)];

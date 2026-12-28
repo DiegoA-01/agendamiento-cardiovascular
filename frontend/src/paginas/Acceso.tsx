@@ -15,6 +15,7 @@ async function medicosConHorario() {
   return Promise.all(medicos.map(async (medico) => ({ ...medico, horarios: await api.horarios(medico.id) })));
 }
 
+/** Inicio: entrada del invitado, ingreso del médico y horarios de atención. */
 export function Acceso() {
   const { sesion, vencida } = useSesion();
   const navegar = useNavigate();

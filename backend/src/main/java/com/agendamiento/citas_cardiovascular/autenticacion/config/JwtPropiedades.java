@@ -6,6 +6,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+/** Configuración del token. La aplicación no arranca si el secreto falta o es corto. */
 @Validated
 @ConfigurationProperties("app.jwt")
 public record JwtPropiedades(

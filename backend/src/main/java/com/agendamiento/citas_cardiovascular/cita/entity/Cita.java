@@ -14,6 +14,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.http.HttpStatus;
 
+/**
+ * Reserva de un rato del médico para un paciente. Corresponde a la tabla {@code cita}.
+ *
+ * <p>Guarda {@code medicoId} y no el objeto médico, para que los módulos no dependan de sus entidades.
+ * No tiene métodos para cambiar campos sueltos: solo cambia con {@link #cancelar}.
+ */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -55,6 +61,12 @@ public class Cita {
         this.estado = EstadoCita.PROGRAMADA;
     }
 
+    /**
+     * Cancela la cita. No se borra: queda en la historia y deja libre la hora (RN-03).
+     *
+     * @param ahora momento de la cancelación, en hora de Bogotá
+     * @throws ReglaNegocioException si ya estaba cancelada o si su hora ya empezó
+     */
     public void cancelar(LocalDateTime ahora) {
         if (estado == EstadoCita.CANCELADA) {
             throw new ReglaNegocioException(HttpStatus.CONFLICT, "CITA_YA_CANCELADA", "Esta cita ya estaba cancelada.");

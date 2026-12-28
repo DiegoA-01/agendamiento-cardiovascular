@@ -17,6 +17,11 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
+/**
+ * Firma y verificación de los JWT con una clave secreta (HS256).
+ *
+ * <p>Un token se acepta solo si la firma es válida, lo emitió esta aplicación y no ha vencido.
+ */
 @Configuration
 @EnableConfigurationProperties(JwtPropiedades.class)
 public class JwtConfig {

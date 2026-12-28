@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { Boton } from '../componentes/Boton';
 import { Marco } from '../componentes/Marco';
 
+/** Navegación común de las pantallas del invitado. */
 export function MarcoInvitado() {
   const navegar = useNavigate();
   return (

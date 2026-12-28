@@ -6,6 +6,7 @@ import { Boton } from './Boton';
 import { Campo } from './Campo';
 import { Dialogo } from './Dialogo';
 
+/** Ingreso del médico. Si falla, conserva el correo y borra la contraseña. */
 export function VentanaIngreso({ alCerrar }: { alCerrar: () => void }) {
   const { vencida, ingresar } = useSesion();
   const formulario = useId();

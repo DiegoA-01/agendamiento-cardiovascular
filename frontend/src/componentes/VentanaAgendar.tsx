@@ -21,6 +21,12 @@ type Props = {
   alCerrar: () => void;
 };
 
+/**
+ * Formulario del paciente en la ventana flotante. Al agendar, muestra el código en la misma ventana.
+ *
+ * Las reglas no se repiten aquí: valida la API y esta ventana pone cada mensaje en su campo. Si alguien toma la
+ * hora mientras tanto, avisa y permite elegir otra sin perder lo escrito.
+ */
 export function VentanaAgendar({
   medico,
   inicio,

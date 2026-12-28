@@ -11,6 +11,7 @@ import { ahoraEnBogota } from '../utilidades/fechas';
 
 type Encontrada = { cita: Cita; datos: Identificacion };
 
+/** Consulta y cancelación del invitado, con el documento y el código que recibió al agendar. */
 export function MiCita() {
   const [datos, setDatos] = useState<Identificacion>({ documento: '', codigo: '' });
   const [encontrada, setEncontrada] = useState<Encontrada>();

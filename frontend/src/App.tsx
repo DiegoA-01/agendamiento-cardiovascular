@@ -6,6 +6,14 @@ import { MarcoInvitado } from './paginas/MarcoInvitado';
 import { MiCita } from './paginas/MiCita';
 import { ProveedorSesion } from './sesion/Sesion';
 
+/**
+ * Rutas de la aplicación.
+ *
+ * /                 inicio: entrar como invitado o como médico
+ * /invitado         agendar una cita
+ * /invitado/mi-cita consultar o cancelar con documento y código
+ * /medico           agenda del médico, exige sesión
+ */
 export function App() {
   return (
     <ProveedorSesion>

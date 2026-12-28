@@ -10,6 +10,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+/** Consulta de los turnos de atención. Lo usa el módulo de citas para validar y para calcular cupos. */
 @Service
 @RequiredArgsConstructor
 public class HorarioService {
@@ -17,6 +18,7 @@ public class HorarioService {
     private final HorarioRepository repositorio;
     private final MedicoService medicoService;
 
+    /** Turnos del médico, de lunes a domingo. */
     public List<Horario> listar(Long medicoId) {
         medicoService.obtener(medicoId);
         return repositorio.findByMedicoId(medicoId).stream()
@@ -24,6 +26,7 @@ public class HorarioService {
                 .toList();
     }
 
+    /** Turno del médico en esa fecha, o vacío si ese día no atiende. */
     public Optional<Horario> buscar(Long medicoId, LocalDate fecha) {
         return repositorio.findByMedicoIdAndDia(medicoId, fecha.getDayOfWeek());
     }

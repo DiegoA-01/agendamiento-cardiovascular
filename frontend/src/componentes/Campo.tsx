@@ -26,6 +26,7 @@ function Envoltura({ etiqueta, ayuda, error, ancho, children }: Comunes & { chil
 
 type PropsCampo = Omit<ComponentProps<'input'>, 'id'> & Comunes & { sugerencias?: string[] };
 
+/** Campo de texto. `sugerencias` muestra una lista, pero permite escribir otro valor. */
 export function Campo({ etiqueta, ayuda, error, ancho, sugerencias, ...resto }: PropsCampo) {
   return (
     <Envoltura {...{ etiqueta, ayuda, error, ancho }}>
@@ -47,6 +48,7 @@ export function Campo({ etiqueta, ayuda, error, ancho, sugerencias, ...resto }: 
 
 type PropsLista = Omit<ComponentProps<'select'>, 'id'> & Comunes;
 
+/** Lista desplegable. */
 export function CampoLista({ etiqueta, ayuda, error, ancho, ...resto }: PropsLista) {
   return (
     <Envoltura {...{ etiqueta, ayuda, error, ancho }}>
@@ -57,6 +59,7 @@ export function CampoLista({ etiqueta, ayuda, error, ancho, ...resto }: PropsLis
 
 type PropsTexto = Omit<ComponentProps<'textarea'>, 'id'> & Comunes;
 
+/** Texto de varias líneas. */
 export function CampoTexto({ etiqueta, ayuda, error, ancho, ...resto }: PropsTexto) {
   return (
     <Envoltura {...{ etiqueta, ayuda, error, ancho }}>

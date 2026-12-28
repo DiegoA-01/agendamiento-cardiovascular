@@ -11,7 +11,12 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
-/** El invitado usa solo las rutas listadas. Todo lo demás exige el token de un médico. */
+/**
+ * Define qué rutas son públicas y cuáles exigen token.
+ *
+ * <p>El invitado usa solo las rutas listadas. Todo lo demás queda cerrado por defecto, de modo que una ruta
+ * nueva nace protegida aunque se olvide declararla.
+ */
 @Configuration
 public class SeguridadConfig {
 
@@ -32,6 +37,7 @@ public class SeguridadConfig {
                 .build();
     }
 
+    /** BCrypt: es lento a propósito, para dificultar que se adivinen las claves si se filtran los hashes. */
     @Bean
     PasswordEncoder codificadorClaves() {
         return new BCryptPasswordEncoder();

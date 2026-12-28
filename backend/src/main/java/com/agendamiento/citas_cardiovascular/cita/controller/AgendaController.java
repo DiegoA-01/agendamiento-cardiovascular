@@ -14,7 +14,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Operaciones del médico. Su identidad sale del token, nunca de un parámetro. */
+/**
+ * Rutas privadas del médico: ver su agenda y cancelar sus citas. Exigen un token vigente.
+ *
+ * <p>El médico se obtiene del token y nunca de un parámetro, así nadie puede pedir la agenda de otro.
+ */
 @RestController
 @RequestMapping("/api/agenda")
 @RequiredArgsConstructor

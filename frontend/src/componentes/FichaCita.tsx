@@ -2,6 +2,7 @@ import type { Cita } from '../api/tipos';
 import { fechaLarga, hora, mayusculaInicial } from '../utilidades/fechas';
 import { EstadoCita } from './EstadoCita';
 
+/** Resumen de la cita que ve el invitado, con su código. */
 export function FichaCita({ cita }: { cita: Cita }) {
   return (
     <dl className="datos">

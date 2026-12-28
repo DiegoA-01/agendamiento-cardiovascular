@@ -11,7 +11,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Asigna la clave inicial a los médicos que aún no tienen una. Nunca cambia una existente. */
+/**
+ * Al arrancar, asigna la clave inicial a los médicos que aún no tienen una.
+ *
+ * <p>La toma de {@code MEDICOS_CLAVE_INICIAL}, para que ninguna clave quede escrita en el código ni en las
+ * migraciones. Nunca cambia una clave existente.
+ */
 @Slf4j
 @Component
 public class ClaveInicialMedicos implements ApplicationRunner {

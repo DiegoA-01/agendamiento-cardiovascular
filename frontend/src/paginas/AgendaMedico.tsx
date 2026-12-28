@@ -27,6 +27,7 @@ const REFRESCAR_AGENDA_MS = 60_000;
 
 const contarCitas = (cantidad: number) => `${cantidad} ${cantidad === 1 ? 'cita' : 'citas'}`;
 
+/** Panel del médico. Sin sesión vuelve al inicio. */
 export function AgendaMedico() {
   const { sesion, salir } = useSesion();
   if (!sesion) return <Navigate to="/" replace />;
@@ -47,6 +48,10 @@ export function AgendaMedico() {
   );
 }
 
+/**
+ * Agenda semanal con las citas del día elegido. Trae la semana completa de una vez, para cambiar de día sin
+ * esperar. Si la API responde 401, el token venció y se cierra la sesión.
+ */
 function Agenda({ sesion }: { sesion: Sesion }) {
   const { vencer } = useSesion();
   const hoy = hoyEnBogota();

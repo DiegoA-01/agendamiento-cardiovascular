@@ -4,7 +4,12 @@ import java.security.SecureRandom;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
-/** Código aleatorio, sin caracteres que se confunden al dictarlos (0/O, 1/I/L). */
+/**
+ * Crea el código que recibe el paciente al agendar.
+ *
+ * <p>Funciona como una contraseña de la cita, por eso usa {@link SecureRandom} y no números seguidos, que se
+ * podrían adivinar. Omite los caracteres que se confunden al dictarlos (0/O, 1/I/L).
+ */
 @Component
 public class GeneradorCodigo {
 

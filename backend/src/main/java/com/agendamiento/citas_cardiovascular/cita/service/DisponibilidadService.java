@@ -19,7 +19,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Divide el turno del médico en cupos del tamaño de su especialidad. */
+/**
+ * Calcula las horas que se ofrecen en un día.
+ *
+ * <p>Divide el turno del médico en cupos del tamaño de su especialidad y marca cada uno como disponible,
+ * ocupado o sin anticipación. Es lo que pinta la pantalla de agendar. Solo informa: quien acepta o rechaza
+ * la cita es {@link CitaService}.
+ */
 @Service
 @RequiredArgsConstructor
 public class DisponibilidadService {
@@ -29,7 +35,11 @@ public class DisponibilidadService {
     private final HorarioService horarioService;
     private final Clock reloj;
 
-    /** Vacía si el médico no atiende ese día. */
+    /**
+     * Cupos del médico en una fecha, sin decir quién ocupa cada uno.
+     *
+     * @return los cupos en orden, o una lista vacía si el médico no atiende ese día
+     */
     @Transactional(readOnly = true)
     public List<CupoResponse> consultar(Long medicoId, LocalDate fecha) {
         Medico medico = medicoService.obtener(medicoId);
@@ -53,6 +63,7 @@ public class DisponibilidadService {
                 .toList();
     }
 
+    /** Ocupado tiene prioridad: una hora tomada se muestra así aunque ya no haya tiempo de agendarla. */
     private static Estado estado(
             LocalDateTime inicio, LocalDateTime fin, List<Cita> citas, LocalDateTime primeraHora) {
         if (citas.stream().anyMatch(cita -> cita.seCruzaCon(inicio, fin))) {

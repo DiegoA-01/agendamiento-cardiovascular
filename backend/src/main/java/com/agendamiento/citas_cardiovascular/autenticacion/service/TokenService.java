@@ -14,6 +14,12 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+/**
+ * Emite el JWT del médico.
+ *
+ * <p>El token lleva solo el identificador del médico y su vencimiento, sin datos personales: cualquiera que lo
+ * tenga puede leer su contenido, aunque no modificarlo.
+ */
 @Service
 @RequiredArgsConstructor
 public class TokenService {
@@ -22,6 +28,7 @@ public class TokenService {
     private final JwtPropiedades propiedades;
     private final Clock reloj;
 
+    /** Token firmado que vence según {@code JWT_DURACION} (RN-11). No se renueva: al vencer se ingresa de nuevo. */
     public Token emitir(Medico medico) {
         Instant ahora = reloj.instant().truncatedTo(ChronoUnit.SECONDS);
         Instant expiraEn = ahora.plus(propiedades.duracion());
@@ -35,6 +42,7 @@ public class TokenService {
         return new Token(codificador.encode(JwtEncoderParameters.from(cabecera, datos)).getTokenValue(), expiraEn);
     }
 
+    /** Token ya firmado y el momento en que deja de servir. */
     public record Token(String valor, Instant expiraEn) {
     }
 }
