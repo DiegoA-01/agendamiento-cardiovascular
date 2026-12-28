@@ -12,26 +12,27 @@ import org.springframework.data.jpa.repository.Query;
 public interface CitaRepository extends JpaRepository<Cita, Long> {
 
     /**
-     * Citas del médico que ocupan algún instante del rango.
+     * Citas programadas del médico que ocupan algún instante del rango. Las demás dejaron la hora libre.
      *
      * <p>Compara el rato completo y no solo la hora de inicio: dos ratos se cruzan si cada uno empieza antes de
      * que termine el otro. Las que solo se tocan en el borde no cuentan (RN-02).
-     *
-     * @param excluido estado que no ocupa la hora, normalmente {@code CANCELADA}
      */
     @Query("""
             select c from Cita c
-            where c.medicoId = :medicoId and c.estado <> :excluido
+            where c.medicoId = :medicoId and c.estado = PROGRAMADA
               and c.inicio < :hasta and c.fin > :desde
             order by c.inicio
             """)
-    List<Cita> buscarCruces(Long medicoId, LocalDateTime desde, LocalDateTime hasta, EstadoCita excluido);
+    List<Cita> buscarCruces(Long medicoId, LocalDateTime desde, LocalDateTime hasta);
 
     List<Cita> findByMedicoIdAndInicioGreaterThanEqualAndInicioLessThanOrderByInicio(
             Long medicoId, LocalDateTime desde, LocalDateTime hasta);
 
-    /** Exige las dos llaves del invitado a la vez. */
-    Optional<Cita> findByCodigoAndPacienteDocumento(String codigo, String documento);
+    List<Cita> findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
+            String documento, EstadoCita estado, LocalDateTime ahora);
+
+    /** Impide que un invitado llegue a la cita de otro documento cambiando el número. */
+    Optional<Cita> findByIdAndPacienteDocumento(Long id, String documento);
 
     /** Impide que un médico llegue a la cita de otro cambiando el número. */
     Optional<Cita> findByIdAndMedicoId(Long id, Long medicoId);

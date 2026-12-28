@@ -3,8 +3,8 @@ import type {
   CitaAgenda,
   Cupo,
   Horario,
-  Identificacion,
   Medico,
+  Novedad,
   NuevaCita,
   Sesion,
 } from './tipos';
@@ -65,12 +65,19 @@ export const api = {
   disponibilidad: (medicoId: number, fecha: string) =>
     pedir<Cupo[]>(`/medicos/${medicoId}/disponibilidad?fecha=${fecha}`),
   programar: (cita: NuevaCita) => pedir<Cita>('/citas', { metodo: 'POST', cuerpo: cita }),
-  consultar: (datos: Identificacion) => pedir<Cita>('/citas/consulta', { metodo: 'POST', cuerpo: datos }),
-  cancelar: (datos: Identificacion) => pedir<Cita>('/citas/cancelacion', { metodo: 'POST', cuerpo: datos }),
+  consultar: (documento: string) => pedir<Cita[]>('/citas/consulta', { metodo: 'POST', cuerpo: { documento } }),
+  cancelar: (id: number, documento: string) =>
+    pedir<Cita>(`/citas/${id}/cancelacion`, { metodo: 'POST', cuerpo: { documento } }),
   ingresar: (correo: string, clave: string) =>
     pedir<Sesion>('/auth/login', { metodo: 'POST', cuerpo: { correo, clave } }),
   agenda: (token: string, desde: string, hasta: string) =>
     pedir<CitaAgenda[]>(`/agenda?desde=${desde}&hasta=${hasta}`, { token }),
   cancelarDeAgenda: (token: string, id: number) =>
     pedir<CitaAgenda>(`/agenda/citas/${id}/cancelacion`, { metodo: 'POST', token }),
+  observar: (token: string, id: number, novedad: Novedad | null, observacion: string) =>
+    pedir<CitaAgenda>(`/agenda/citas/${id}/observacion`, { metodo: 'POST', token, cuerpo: { novedad, observacion } }),
+  adelantar: (token: string, id: number, inicio: string) =>
+    pedir<CitaAgenda>(`/agenda/citas/${id}/adelanto`, { metodo: 'POST', token, cuerpo: { inicio } }),
+  atender: (token: string, cita: Omit<NuevaCita, 'medicoId'>) =>
+    pedir<Cita>('/agenda/citas', { metodo: 'POST', token, cuerpo: cita }),
 };

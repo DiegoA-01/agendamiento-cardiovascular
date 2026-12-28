@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
-import { api, ErrorApi } from '../api/cliente';
-import type { Cita, Medico } from '../api/tipos';
+import { ErrorApi } from '../api/cliente';
+import type { Cita, Medico, NuevaCita } from '../api/tipos';
 import { fechaLarga, hora, mayusculaInicial } from '../utilidades/fechas';
 import { Aviso } from './Aviso';
 import { Boton } from './Boton';
@@ -13,6 +13,9 @@ type Props = {
   inicio: string;
   /** Falso si otra persona tomó la hora mientras se llenaban los datos. */
   disponible: boolean;
+  agendar: (cita: NuevaCita) => Promise<Cita>;
+  /** Texto del botón que cierra la ventana. */
+  volver: string;
   datos: DatosFormulario;
   alCambiarDatos: (datos: DatosFormulario) => void;
   /** Tras cada intento, para refrescar las horas. */
@@ -22,7 +25,8 @@ type Props = {
 };
 
 /**
- * Formulario del paciente en la ventana flotante. Al agendar, muestra el código en la misma ventana.
+ * Formulario del paciente en la ventana flotante. Al agendar, confirma en la misma ventana.
+ * La usan el invitado y el médico, cada uno con su propia función `agendar`.
  *
  * Las reglas no se repiten aquí: valida la API y esta ventana pone cada mensaje en su campo. Si alguien toma la
  * hora mientras tanto, avisa y permite elegir otra sin perder lo escrito.
@@ -31,6 +35,8 @@ export function VentanaAgendar({
   medico,
   inicio,
   disponible,
+  agendar,
+  volver,
   datos,
   alCambiarDatos,
   alTerminar,
@@ -47,7 +53,7 @@ export function VentanaAgendar({
     setEnviando(true);
     setError(undefined);
     try {
-      setCita(await api.programar({ medicoId: medico.id, inicio, paciente: aPaciente(datos), motivo: datos.motivo }));
+      setCita(await agendar({ medicoId: medico.id, inicio, paciente: aPaciente(datos), motivo: datos.motivo }));
       alAgendar();
     } catch (causa) {
       setError(causa as ErrorApi);
@@ -61,7 +67,7 @@ export function VentanaAgendar({
     return (
       <Dialogo titulo="Cita agendada" alCerrar={alCerrar} acciones={<Boton onClick={alCerrar}>Listo</Boton>}>
         <Aviso tipo="exito">
-          Guarde el código. Lo necesita, junto con el documento, para consultar o cancelar la cita.
+          Para consultarla o cancelarla basta con el documento, en «Mi cita».
         </Aviso>
         <FichaCita cita={cita} />
       </Dialogo>
@@ -80,7 +86,7 @@ export function VentanaAgendar({
       acciones={
         <>
           <Boton variante="secundario" onClick={alCerrar}>
-            Elegir otra hora
+            {volver}
           </Boton>
           <Boton type="submit" form={formulario} disabled={horaPerdida} ocupado={enviando}>
             {enviando ? 'Agendando…' : 'Agendar cita'}

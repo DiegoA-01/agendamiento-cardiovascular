@@ -3,7 +3,6 @@ package com.agendamiento.citas_cardiovascular.cita.service;
 import com.agendamiento.citas_cardiovascular.cita.dto.CupoResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.CupoResponse.Estado;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
-import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
 import com.agendamiento.citas_cardiovascular.cita.repository.CitaRepository;
 import com.agendamiento.citas_cardiovascular.horario.entity.Horario;
 import com.agendamiento.citas_cardiovascular.horario.service.HorarioService;
@@ -53,7 +52,7 @@ public class DisponibilidadService {
         LocalDateTime apertura = fecha.atTime(horario.getHoraInicio());
         LocalDateTime cierre = fecha.atTime(horario.getHoraFin());
         LocalDateTime primeraHora = LocalDateTime.now(reloj).plus(CitaService.ANTICIPACION_MINIMA);
-        List<Cita> citas = repositorio.buscarCruces(medico.getId(), apertura, cierre, EstadoCita.CANCELADA);
+        List<Cita> citas = repositorio.buscarCruces(medico.getId(), apertura, cierre);
 
         return Stream.iterate(apertura, inicio -> !inicio.plus(duracion).isAfter(cierre), inicio -> inicio.plus(duracion))
                 .map(inicio -> {

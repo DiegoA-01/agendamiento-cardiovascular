@@ -6,13 +6,14 @@ import com.agendamiento.citas_cardiovascular.cita.entity.Genero;
 import com.agendamiento.citas_cardiovascular.cita.entity.Paciente;
 import java.time.LocalDateTime;
 
-/** Lo que ve el médico de una cita de su agenda. El código no se incluye: es la llave del paciente. */
+/** Lo que ve el médico de una cita de su agenda. */
 public record CitaAgendaResponse(
         Long id,
         LocalDateTime inicio,
         LocalDateTime fin,
         EstadoCita estado,
         String motivo,
+        String observacion,
         DatosPaciente paciente) {
 
     public record DatosPaciente(
@@ -34,6 +35,7 @@ public record CitaAgendaResponse(
                 cita.getFin(),
                 cita.getEstado(),
                 cita.getMotivo(),
+                cita.getObservacion(),
                 new DatosPaciente(
                         paciente.documento(),
                         paciente.nombres(),

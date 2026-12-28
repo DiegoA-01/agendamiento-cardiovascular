@@ -30,7 +30,7 @@ public class SeguridadConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/medicos/**").permitAll()
                         .requestMatchers(HttpMethod.POST,
-                                "/api/auth/login", "/api/citas", "/api/citas/consulta", "/api/citas/cancelacion")
+                                "/api/auth/login", "/api/citas", "/api/citas/consulta", "/api/citas/*/cancelacion")
                         .permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(servidor -> servidor.jwt(Customizer.withDefaults()))

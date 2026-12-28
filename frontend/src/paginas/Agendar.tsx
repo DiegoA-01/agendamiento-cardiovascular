@@ -129,6 +129,8 @@ export function Agendar() {
           medico={medico}
           inicio={inicio}
           disponible={libres.some((cupo) => cupo.inicio === inicio)}
+          agendar={api.programar}
+          volver="Elegir otra hora"
           datos={datos}
           alCambiarDatos={setDatos}
           alTerminar={cupos.recargar}

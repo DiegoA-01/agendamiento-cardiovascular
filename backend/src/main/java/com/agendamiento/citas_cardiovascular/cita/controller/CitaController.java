@@ -2,7 +2,7 @@ package com.agendamiento.citas_cardiovascular.cita.controller;
 
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.CupoResponse;
-import com.agendamiento.citas_cardiovascular.cita.dto.IdentificarCitaRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.DocumentoRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.service.CitaService;
 import com.agendamiento.citas_cardiovascular.cita.service.DisponibilidadService;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Rutas públicas que usa el invitado: ver horas, agendar, consultar y cancelar.
  *
- * <p>El documento y el código viajan en el cuerpo de un POST y nunca en la dirección, para que no queden en
+ * <p>El documento viaja en el cuerpo de un POST y nunca en la dirección, para que no quede en
  * registros ni en el historial del navegador.
  */
 @RestController
@@ -44,12 +44,12 @@ public class CitaController {
     }
 
     @PostMapping("/api/citas/consulta")
-    CitaResponse consultar(@Valid @RequestBody IdentificarCitaRequest solicitud) {
+    List<CitaResponse> consultar(@Valid @RequestBody DocumentoRequest solicitud) {
         return citas.consultar(solicitud);
     }
 
-    @PostMapping("/api/citas/cancelacion")
-    CitaResponse cancelar(@Valid @RequestBody IdentificarCitaRequest solicitud) {
-        return citas.cancelarComoInvitado(solicitud);
+    @PostMapping("/api/citas/{citaId}/cancelacion")
+    CitaResponse cancelar(@PathVariable Long citaId, @Valid @RequestBody DocumentoRequest solicitud) {
+        return citas.cancelarComoInvitado(citaId, solicitud);
     }
 }

@@ -11,7 +11,6 @@ import com.agendamiento.citas_cardiovascular.Datos;
 import com.agendamiento.citas_cardiovascular.cita.dto.CupoResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.CupoResponse.Estado;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
-import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
 import com.agendamiento.citas_cardiovascular.cita.repository.CitaRepository;
 import com.agendamiento.citas_cardiovascular.cita.service.DisponibilidadService;
 import com.agendamiento.citas_cardiovascular.horario.service.HorarioService;
@@ -75,7 +74,7 @@ class DisponibilidadServiceTest {
         when(medicoService.obtener(4L)).thenReturn(cardiologa);
         when(horarioService.buscar(4L, MARTES))
                 .thenReturn(Optional.of(Datos.turno(cardiologa, DayOfWeek.TUESDAY, 14, 18)));
-        when(repositorio.buscarCruces(eq(4L), any(), any(), eq(EstadoCita.CANCELADA))).thenReturn(citas);
+        when(repositorio.buscarCruces(eq(4L), any(), any())).thenReturn(citas);
         return servicioEn(ahora).consultar(4L, MARTES);
     }
 
@@ -84,7 +83,7 @@ class DisponibilidadServiceTest {
     }
 
     private static Cita cita(LocalDateTime inicio) {
-        return new Cita("ABCDEFGHJK", 4L, inicio, inicio.plusMinutes(30),
+        return new Cita(4L, inicio, inicio.plusMinutes(30),
                 Datos.paciente(), "Control", inicio.minusDays(1));
     }
 }

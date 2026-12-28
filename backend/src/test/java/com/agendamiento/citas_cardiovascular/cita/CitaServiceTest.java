@@ -12,14 +12,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.agendamiento.citas_cardiovascular.Datos;
+import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
-import com.agendamiento.citas_cardiovascular.cita.dto.IdentificarCitaRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.DocumentoRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
 import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
+import com.agendamiento.citas_cardiovascular.cita.entity.Novedad;
 import com.agendamiento.citas_cardiovascular.cita.repository.CitaRepository;
 import com.agendamiento.citas_cardiovascular.cita.service.CitaService;
-import com.agendamiento.citas_cardiovascular.cita.service.GeneradorCodigo;
 import com.agendamiento.citas_cardiovascular.compartido.error.ReglaNegocioException;
 import com.agendamiento.citas_cardiovascular.horario.service.HorarioService;
 import com.agendamiento.citas_cardiovascular.medico.entity.Medico;
@@ -49,8 +52,6 @@ class CitaServiceTest {
     private MedicoService medicoService;
     @Mock
     private HorarioService horarioService;
-    @Mock
-    private GeneradorCodigo generadorCodigo;
 
     private final Medico general = Datos.general();
     private final Medico cardiologa = Datos.cardiologa();
@@ -65,7 +66,6 @@ class CitaServiceTest {
                 .thenReturn(Optional.of(Datos.turno(general, DayOfWeek.MONDAY, 7, 13)));
         lenient().when(horarioService.buscar(4L, MARTES))
                 .thenReturn(Optional.of(Datos.turno(cardiologa, DayOfWeek.TUESDAY, 14, 18)));
-        lenient().when(generadorCodigo.nuevo()).thenReturn("ABCDEFGHJK");
         lenient().when(repositorio.saveAndFlush(any())).thenAnswer(llamada -> llamada.getArgument(0));
     }
 
@@ -122,8 +122,8 @@ class CitaServiceTest {
     }
 
     @Test
-    void rechazaUnCruceIgnorandoLasCanceladas() {
-        when(repositorio.buscarCruces(1L, LUNES.atTime(9, 0), LUNES.atTime(9, 20), EstadoCita.CANCELADA))
+    void rechazaUnCruce() {
+        when(repositorio.buscarCruces(1L, LUNES.atTime(9, 0), LUNES.atTime(9, 20)))
                 .thenReturn(List.of(cita(LUNES.atTime(9, 10))));
         assertRechazo(1L, LUNES.atTime(9, 0), "HORA_OCUPADA");
     }
@@ -149,21 +149,29 @@ class CitaServiceTest {
     }
 
     @Test
-    void elInvitadoCancelaConDocumentoYCodigoEscritosDeCualquierForma() {
+    void elInvitadoCancelaConSuDocumentoEscritoDeCualquierForma() {
         Cita cita = cita(LUNES.atTime(9, 0));
-        when(repositorio.findByCodigoAndPacienteDocumento("ABCDEFGHJK", "10200300")).thenReturn(Optional.of(cita));
+        when(repositorio.findByIdAndPacienteDocumento(7L, "AB10200")).thenReturn(Optional.of(cita));
 
-        CitaResponse respuesta =
-                servicio.cancelarComoInvitado(new IdentificarCitaRequest("10.200.300", "abcde-fghjk"));
+        CitaResponse respuesta = servicio.cancelarComoInvitado(7L, new DocumentoRequest("ab-10.200"));
 
         assertThat(respuesta.estado()).isEqualTo(EstadoCita.CANCELADA);
         assertThat(cita.getCanceladaEn()).isEqualTo(LUNES.atTime(6, 0));
     }
 
     @Test
-    void consultarConDatosEquivocadosNoRevelaCualFallo() {
-        when(repositorio.findByCodigoAndPacienteDocumento(any(), any())).thenReturn(Optional.empty());
-        assertCodigo(() -> servicio.consultar(new IdentificarCitaRequest("1", "2")), "CITA_NO_ENCONTRADA");
+    void elInvitadoNoCancelaCitasDeOtroDocumento() {
+        when(repositorio.findByIdAndPacienteDocumento(7L, "10200300")).thenReturn(Optional.empty());
+        assertCodigo(() -> servicio.cancelarComoInvitado(7L, new DocumentoRequest("10200300")), "CITA_NO_ENCONTRADA");
+    }
+
+    @Test
+    void consultaSoloLasCitasProximasDelDocumento() {
+        when(repositorio.findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
+                "10200300", EstadoCita.PROGRAMADA, LUNES.atTime(6, 0)))
+                .thenReturn(List.of(cita(LUNES.atTime(9, 0))));
+        assertThat(servicio.consultar(new DocumentoRequest("10.200.300")))
+                .extracting(CitaResponse::inicio).containsExactly(LUNES.atTime(9, 0));
     }
 
     @Test
@@ -187,6 +195,95 @@ class CitaServiceTest {
     }
 
     @Test
+    void laNovedadLiberaLaHoraYGuardaLaObservacion() {
+        servicio = servicioEn(LUNES.atTime(9, 10));
+        Cita cita = enAgenda(LUNES.atTime(9, 0));
+
+        servicio.observar(1L, 7L, new ObservacionRequest(Novedad.LLEGO_TARDE, " Llegó a las 9:15 "));
+
+        assertThat(cita.getEstado()).isEqualTo(EstadoCita.LLEGO_TARDE);
+        assertThat(cita.getObservacion()).isEqualTo("Llegó a las 9:15");
+    }
+
+    @Test
+    void unaObservacionSinNovedadNoCambiaElEstado() {
+        Cita cita = enAgenda(LUNES.atTime(9, 0));
+        servicio.observar(1L, 7L, new ObservacionRequest(null, "Trae exámenes"));
+        assertThat(cita.getEstado()).isEqualTo(EstadoCita.PROGRAMADA);
+    }
+
+    @Test
+    void noHayNovedadAntesDeLaHora() {
+        enAgenda(LUNES.atTime(9, 0));
+        assertCodigo(() -> servicio.observar(1L, 7L, new ObservacionRequest(Novedad.NO_ASISTIO, "No llegó")),
+                "CITA_NO_INICIADA");
+    }
+
+    @Test
+    void noHayNovedadDeUnaCitaCancelada() {
+        enAgenda(LUNES.atTime(9, 0)).cancelar(LUNES.atTime(6, 0));
+        servicio = servicioEn(LUNES.atTime(9, 10));
+        assertCodigo(() -> servicio.observar(1L, 7L, new ObservacionRequest(Novedad.NO_ASISTIO, "No llegó")),
+                "CITA_NO_PROGRAMADA");
+    }
+
+    @Test
+    void adelantaAUnaHoraQueYaEmpezoPeroNoHaTerminado() {
+        servicio = servicioEn(LUNES.atTime(9, 10));
+        enAgenda(LUNES.atTime(9, 20));
+
+        Cita cita = servicio.adelantar(1L, 7L, new AdelantarCitaRequest(LUNES.atTime(9, 0)));
+
+        assertThat(cita.getInicio()).isEqualTo(LUNES.atTime(9, 0));
+        assertThat(cita.getFin()).isEqualTo(LUNES.atTime(9, 20));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2026-03-30T08:40, HORA_TERMINADA",
+        "2026-03-30T06:50, HORA_TERMINADA",
+        "2026-03-30T10:00, NO_ES_ADELANTO",
+        "2026-03-30T10:20, NO_ES_ADELANTO",
+        "2026-03-29T10:00, NO_ES_ADELANTO",
+    })
+    void rechazaAdelantosQueNoCorresponden(LocalDateTime destino, String codigo) {
+        servicio = servicioEn(LUNES.atTime(9, 0));
+        enAgenda(LUNES.atTime(10, 0));
+        assertCodigo(() -> servicio.adelantar(1L, 7L, new AdelantarCitaRequest(destino)), codigo);
+        verify(repositorio, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void noAdelantaFueraDelTurno() {
+        enAgenda(LUNES.atTime(9, 0));
+        assertCodigo(() -> servicio.adelantar(1L, 7L, new AdelantarCitaRequest(LUNES.atTime(6, 50))),
+                "FUERA_DE_HORARIO");
+    }
+
+    @Test
+    void noAdelantaUnaCitaQueYaEmpezo() {
+        servicio = servicioEn(LUNES.atTime(9, 0));
+        enAgenda(LUNES.atTime(9, 0));
+        assertCodigo(() -> servicio.adelantar(1L, 7L, new AdelantarCitaRequest(LUNES.atTime(8, 50))),
+                "CITA_YA_INICIADA");
+    }
+
+    @Test
+    void elMedicoAtiendeAOtraPersonaSinAnticipacion() {
+        servicio = servicioEn(LUNES.atTime(9, 10));
+        assertThat(atender(LUNES.atTime(9, 0)).fin()).isEqualTo(LUNES.atTime(9, 20));
+    }
+
+    @Test
+    void elMedicoNoUsaUnaHoraTerminadaNiOcupada() {
+        servicio = servicioEn(LUNES.atTime(9, 20));
+        assertCodigo(() -> atender(LUNES.atTime(9, 0)), "HORA_TERMINADA");
+        when(repositorio.buscarCruces(1L, LUNES.atTime(9, 20), LUNES.atTime(9, 40)))
+                .thenReturn(List.of(cita(LUNES.atTime(9, 20))));
+        assertCodigo(() -> atender(LUNES.atTime(9, 20)), "HORA_OCUPADA");
+    }
+
+    @Test
     void laAgendaIncluyeElUltimoDiaCompleto() {
         servicio.agenda(1L, LUNES, MARTES);
         verify(repositorio).findByMedicoIdAndInicioGreaterThanEqualAndInicioLessThanOrderByInicio(
@@ -200,15 +297,25 @@ class CitaServiceTest {
     }
 
     private CitaService servicioEn(LocalDateTime ahora) {
-        return new CitaService(repositorio, medicoService, horarioService, generadorCodigo, Datos.relojEn(ahora));
+        return new CitaService(repositorio, medicoService, horarioService, Datos.relojEn(ahora));
     }
 
     private CitaResponse programar(Long medicoId, LocalDateTime inicio) {
         return servicio.programar(new ProgramarCitaRequest(medicoId, inicio, Datos.pacienteEscrito(), " Control de prueba "));
     }
 
+    private CitaResponse atender(LocalDateTime inicio) {
+        return servicio.atenderEnHoraLibre(1L, new AtenderPacienteRequest(inicio, Datos.pacienteEscrito(), "Control"));
+    }
+
+    private Cita enAgenda(LocalDateTime inicio) {
+        Cita cita = cita(inicio);
+        when(repositorio.findByIdAndMedicoId(7L, 1L)).thenReturn(Optional.of(cita));
+        return cita;
+    }
+
     private static Cita cita(LocalDateTime inicio) {
-        return new Cita("ABCDEFGHJK", 1L, inicio, inicio.plusMinutes(20),
+        return new Cita(1L, inicio, inicio.plusMinutes(20),
                 Datos.paciente(), "Control", inicio.minusDays(1));
     }
 

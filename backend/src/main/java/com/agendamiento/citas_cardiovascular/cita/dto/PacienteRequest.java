@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Pattern;
 /** Un texto vacío solo incumple el patrón: así cada campo tiene siempre un único mensaje. */
 public record PacienteRequest(
         @NotNull(message = "Escriba el documento.")
-        @Pattern(regexp = "(?:[A-Za-z0-9][ .-]?){5,15}", message = "Escriba el documento: de 5 a 15 letras o números.")
+        @Pattern(regexp = DOCUMENTO, message = DOCUMENTO_INVALIDO)
         String documento,
         @NotNull(message = "Escriba los nombres.")
         @Pattern(regexp = NOMBRE, message = "Escriba los nombres, solo con letras.")
@@ -33,6 +33,9 @@ public record PacienteRequest(
         @NotNull(message = "Escriba la EPS.")
         @Pattern(regexp = "\\s*\\S.{0,98}\\S\\s*", message = "Escriba la EPS del paciente.")
         String eps) {
+
+    static final String DOCUMENTO = "(?:[A-Za-z0-9][ .-]?){5,15}";
+    static final String DOCUMENTO_INVALIDO = "Escriba el documento: de 5 a 15 letras o números.";
 
     private static final String NOMBRE = "\\s*\\p{L}[\\p{L}\\p{M} .'-]{0,58}[\\p{L}\\p{M}.]\\s*";
 
