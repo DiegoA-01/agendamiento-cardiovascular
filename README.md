@@ -9,7 +9,7 @@ Aplicación web para programar, consultar y cancelar citas médicas del Institut
 |---|---|
 | [`backend/`](backend) | API: Java 25, Spring Boot 4, Spring Data JPA, Flyway, JWT. Monolito modular |
 | [`frontend/`](frontend) | Interfaz: React 19, TypeScript y Vite |
-| [`docs/`](docs) | [Requerimientos](docs/requerimientos.md) y [base de conocimiento](docs/base-conocimiento.md) |
+| [`docs/`](docs) | [Requerimientos](docs/requerimientos.md), [base de conocimiento](docs/base-conocimiento.md) y [bitácora de la sesión con el agente](docs/bitacora/2026-12-28-sesion-con-el-agente.md) |
 | [`AGENTS.md`](AGENTS.md) | Instrucciones con las que trabaja el agente de IA |
 
 ## Arranque
