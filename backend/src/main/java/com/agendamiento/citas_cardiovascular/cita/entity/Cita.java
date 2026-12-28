@@ -83,7 +83,7 @@ public class Cita {
     }
 
     /**
-     * Deja la observación del médico y, si hubo novedad, libera la hora (RN-12).
+     * Deja la observación del médico y, si hubo novedad, cambia el estado (RN-12).
      *
      * @param novedad por qué no se atendió, o nulo para dejar solo la observación
      * @throws ReglaNegocioException si se informa una novedad antes de la hora o de una cita que ya no está programada

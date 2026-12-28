@@ -67,7 +67,7 @@ export function VentanaAgendar({
     return (
       <Dialogo titulo="Cita agendada" alCerrar={alCerrar} acciones={<Boton onClick={alCerrar}>Listo</Boton>}>
         <Aviso tipo="exito">
-          Para consultarla o cancelarla basta con el documento, en «Mi cita».
+          Para consultarla o cancelarla use su documento y su teléfono en «Mi cita».
         </Aviso>
         <FichaCita cita={cita} />
       </Dialogo>

@@ -13,12 +13,12 @@ type Props = {
   /** Citas programadas más tarde ese día. */
   posteriores: CitaAgenda[];
   adelantar: (cita: CitaAgenda) => Promise<void>;
-  alAtenderOtro: () => void;
+  alAgendarOtro: () => void;
   alCerrar: () => void;
 };
 
-/** Qué hacer con una hora que quedó libre: adelantar una cita posterior o atender a otra persona. */
-export function VentanaHoraLibre({ inicio, fin, posteriores, adelantar, alAtenderOtro, alCerrar }: Props) {
+/** Qué hacer con una hora cancelada: adelantar una cita posterior o agendar a otra persona. */
+export function VentanaHoraLibre({ inicio, fin, posteriores, adelantar, alAgendarOtro, alCerrar }: Props) {
   const [elegida, setElegida] = useState<CitaAgenda>();
   const [error, setError] = useState<ErrorApi>();
   const [enviando, setEnviando] = useState(false);
@@ -41,7 +41,7 @@ export function VentanaHoraLibre({ inicio, fin, posteriores, adelantar, alAtende
       alCerrar={alCerrar}
       acciones={
         <>
-          <Boton variante="secundario" onClick={alAtenderOtro}>
+          <Boton variante="secundario" onClick={alAgendarOtro}>
             Nuevo paciente
           </Boton>
           <Boton disabled={!elegida} ocupado={enviando} onClick={() => elegida && confirmar(elegida)}>
@@ -52,7 +52,7 @@ export function VentanaHoraLibre({ inicio, fin, posteriores, adelantar, alAtende
     >
       {error && <Aviso tipo="error">{error.message}</Aviso>}
       {posteriores.length === 0 ? (
-        <p>No hay citas más tarde este día para adelantar. Puede atender a un nuevo paciente.</p>
+        <p>No hay citas más tarde este día para adelantar. Puede agendar a un nuevo paciente.</p>
       ) : (
         <>
           <p>Elija la cita que quiere adelantar. Acuérdelo antes con el paciente.</p>

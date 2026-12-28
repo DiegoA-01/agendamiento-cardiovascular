@@ -1,9 +1,9 @@
 package com.agendamiento.citas_cardiovascular.cita.service;
 
 import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
-import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.AgendarPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
-import com.agendamiento.citas_cardiovascular.cita.dto.DocumentoRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.IdentificacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.PacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
@@ -70,30 +70,28 @@ public class CitaService {
         Medico medico = medicoService.obtener(solicitud.medicoId());
         LocalDateTime ahora = LocalDateTime.now(reloj);
         LocalDateTime inicio = solicitud.inicio().truncatedTo(ChronoUnit.MINUTES);
+        LocalDateTime fin = inicio.plus(medico.getEspecialidad().getDuracionCita());
 
         exigirAnticipacion(inicio, ahora);
-        return crear(medico, inicio, solicitud.paciente(), solicitud.motivo(), ahora);
+        exigirHorario(medico, inicio, fin);
+        if (!repositorio.buscarCruces(medico.getId(), inicio, fin).isEmpty()) {
+            throw horaOcupada();
+        }
+
+        Cita cita = new Cita(medico.getId(), inicio, fin,
+                normalizar(solicitud.paciente()), solicitud.motivo().strip(), ahora);
+        return CitaResponse.de(guardar(cita), medico);
     }
 
-    /**
-     * Agenda a un paciente que el médico va a atender en una hora libre, por ejemplo la de alguien que no llegó.
-     *
-     * <p>Cumple las mismas reglas que {@link #programar}, menos la anticipación: el paciente ya está presente.
-     *
-     * @throws ReglaNegocioException si la hora ya terminó, está fuera del turno o está ocupada
-     */
+    /** Agenda a un paciente en la agenda del propio médico, con las mismas reglas que {@link #programar}. */
     @Transactional
-    public CitaResponse atenderEnHoraLibre(Long medicoId, AtenderPacienteRequest solicitud) {
-        Medico medico = medicoService.obtener(medicoId);
-        LocalDateTime ahora = LocalDateTime.now(reloj);
-        LocalDateTime inicio = solicitud.inicio().truncatedTo(ChronoUnit.MINUTES);
-
-        exigirSinTerminar(inicio.plus(medico.getEspecialidad().getDuracionCita()), ahora);
-        return crear(medico, inicio, solicitud.paciente(), solicitud.motivo(), ahora);
+    public CitaResponse programarComoMedico(Long medicoId, AgendarPacienteRequest solicitud) {
+        return programar(new ProgramarCitaRequest(
+                medicoId, solicitud.inicio(), solicitud.paciente(), solicitud.motivo()));
     }
 
     /**
-     * Guarda la observación del médico. Si informa que el paciente no llegó o llegó tarde, la hora queda libre.
+     * Guarda la observación del médico y, si la informa, la novedad: el paciente no llegó o llegó tarde.
      *
      * @throws ReglaNegocioException si la cita es de otro médico o si la novedad no corresponde
      */
@@ -107,9 +105,9 @@ public class CitaService {
     /**
      * Adelanta una cita a una hora libre anterior del mismo día.
      *
-     * <p>No exige anticipación: el médico lo acuerda antes con el paciente.
+     * <p>La hora nueva también exige la anticipación mínima, para que el paciente alcance a llegar.
      *
-     * @throws ReglaNegocioException si la hora ya terminó, está fuera del turno o está ocupada
+     * @throws ReglaNegocioException si falta anticipación, está fuera del turno o está ocupada
      */
     @Transactional
     public Cita adelantar(Long medicoId, Long citaId, AdelantarCitaRequest solicitud) {
@@ -117,20 +115,23 @@ public class CitaService {
         LocalDateTime ahora = LocalDateTime.now(reloj);
 
         cita.adelantar(solicitud.inicio().truncatedTo(ChronoUnit.MINUTES), ahora);
-        exigirSinTerminar(cita.getFin(), ahora);
+        exigirAnticipacion(cita.getInicio(), ahora);
         exigirHorario(medicoService.obtener(medicoId), cita.getInicio(), cita.getFin());
         return guardar(cita);
     }
 
     /**
-     * Citas próximas de un documento, de la más cercana a la más lejana.
+     * Citas próximas de un paciente, de la más cercana a la más lejana.
      *
-     * <p>Solo las programadas y sin datos personales, porque el documento no es secreto.
+     * <p>Si el documento o el teléfono no coinciden devuelve una lista vacía, sin decir cuál falló.
      */
     @Transactional(readOnly = true)
-    public List<CitaResponse> consultar(DocumentoRequest solicitud) {
-        return repositorio.findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
-                        compactar(solicitud.documento()), EstadoCita.PROGRAMADA, LocalDateTime.now(reloj))
+    public List<CitaResponse> consultar(IdentificacionRequest solicitud) {
+        return repositorio.findByPacienteDocumentoAndPacienteTelefonoAndEstadoAndInicioAfterOrderByInicio(
+                        compactar(solicitud.documento()),
+                        soloDiezDigitos(solicitud.telefono()),
+                        EstadoCita.PROGRAMADA,
+                        LocalDateTime.now(reloj))
                 .stream()
                 .map(cita -> CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId())))
                 .toList();
@@ -139,13 +140,14 @@ public class CitaService {
     /**
      * Cancela la cita del invitado y deja libre la hora.
      *
-     * @throws ReglaNegocioException si la cita no existe o es de otro documento; ambos casos responden igual
+     * @throws ReglaNegocioException si la cita no existe o es de otra persona; ambos casos responden igual
      */
     @Transactional
-    public CitaResponse cancelarComoInvitado(Long citaId, DocumentoRequest solicitud) {
-        Cita cita = repositorio.findByIdAndPacienteDocumento(citaId, compactar(solicitud.documento()))
+    public CitaResponse cancelarComoInvitado(Long citaId, IdentificacionRequest solicitud) {
+        Cita cita = repositorio.findByIdAndPacienteDocumentoAndPacienteTelefono(
+                        citaId, compactar(solicitud.documento()), soloDiezDigitos(solicitud.telefono()))
                 .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "CITA_NO_ENCONTRADA",
-                        "No encontramos esa cita con ese documento."));
+                        "No encontramos esa cita con ese documento y ese teléfono."));
         cita.cancelar(LocalDateTime.now(reloj));
         return CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId()));
     }
@@ -183,26 +185,6 @@ public class CitaService {
     private Cita deLaAgenda(Long medicoId, Long citaId) {
         return repositorio.findByIdAndMedicoId(citaId, medicoId).orElseThrow(() -> new ReglaNegocioException(
                 HttpStatus.NOT_FOUND, "CITA_NO_ENCONTRADA", "No encontramos esa cita en su agenda."));
-    }
-
-    /** Pasos comunes a toda cita nueva: horario, cruces y guardado. */
-    private CitaResponse crear(
-            Medico medico, LocalDateTime inicio, PacienteRequest paciente, String motivo, LocalDateTime ahora) {
-        LocalDateTime fin = inicio.plus(medico.getEspecialidad().getDuracionCita());
-        exigirHorario(medico, inicio, fin);
-        if (!repositorio.buscarCruces(medico.getId(), inicio, fin).isEmpty()) {
-            throw horaOcupada();
-        }
-        Cita cita = new Cita(
-                medico.getId(), inicio, fin, normalizar(paciente), motivo.strip(), ahora);
-        return CitaResponse.de(guardar(cita), medico);
-    }
-
-    /** Una hora que ya empezó se puede aprovechar mientras no haya terminado. */
-    private void exigirSinTerminar(LocalDateTime fin, LocalDateTime ahora) {
-        if (!fin.isAfter(ahora)) {
-            throw rechazo("HORA_TERMINADA", "Esa hora ya terminó. Elija otra.");
-        }
     }
 
     /** RN-01. Exactamente dos horas se acepta. Una hora pasada tiene su propio mensaje. */

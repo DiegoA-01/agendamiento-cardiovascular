@@ -17,7 +17,7 @@ type Props = {
 };
 
 /**
- * Nota del médico sobre una cita. Si el paciente no llegó o llegó tarde, también libera la hora.
+ * Nota del médico sobre una cita. También informa si el paciente no llegó o llegó tarde.
  * El paciente nunca ve esta nota.
  */
 export function VentanaObservacion({ cita, puedeInformarNovedad, guardar, alCerrar }: Props) {
@@ -60,7 +60,7 @@ export function VentanaObservacion({ cita, puedeInformarNovedad, guardar, alCerr
         {puedeInformarNovedad && (
           <CampoLista
             etiqueta="¿Qué pasó con la cita?"
-            ayuda={novedad ? 'La hora quedará libre para otra persona. No se puede deshacer.' : undefined}
+            ayuda={novedad ? 'Este cambio no se puede deshacer.' : undefined}
             value={novedad}
             onChange={(e) => setNovedad(e.target.value as Novedad | '')}
           >
