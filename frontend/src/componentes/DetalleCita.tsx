@@ -3,18 +3,22 @@ import { fechaLarga, hora, mayusculaInicial } from '../utilidades/fechas';
 import { edadEnAnios, nombreCompleto, nombreGenero } from '../utilidades/paciente';
 import { Boton } from './Boton';
 import { Dialogo } from './Dialogo';
+import { EstadoCita } from './EstadoCita';
 
 const SIN_DATO = '—';
 
 type Props = {
   cita: CitaAgenda;
   alCerrar: () => void;
+  alObservar: () => void;
   /** Ausente si la cita ya no se puede cancelar. */
   alCancelar?: () => void;
+  /** Ausente si la hora no quedó libre o ya terminó. */
+  alUsarHora?: () => void;
 };
 
 /** Todos los datos de quien pidió la cita. Solo los ve su médico. */
-export function DetalleCita({ cita, alCerrar, alCancelar }: Props) {
+export function DetalleCita({ cita, alCerrar, alObservar, alCancelar, alUsarHora }: Props) {
   const { paciente } = cita;
   return (
     <Dialogo
@@ -28,15 +32,22 @@ export function DetalleCita({ cita, alCerrar, alCancelar }: Props) {
               Cancelar cita
             </Boton>
           )}
-          <Boton variante="secundario" onClick={alCerrar}>
-            Cerrar
+          <Boton variante="secundario" onClick={alObservar}>
+            Observación
           </Boton>
+          {alUsarHora && <Boton onClick={alUsarHora}>Usar esta hora</Boton>}
         </>
       }
     >
       <dl className="datos">
+        <dt>Estado</dt>
+        <dd>
+          <EstadoCita estado={cita.estado} />
+        </dd>
         <dt>Motivo</dt>
         <dd>{cita.motivo ?? SIN_DATO}</dd>
+        <dt>Observación</dt>
+        <dd>{cita.observacion ?? SIN_DATO}</dd>
         <dt>Edad</dt>
         <dd>{edadEnAnios(paciente.edad) ?? SIN_DATO}</dd>
         <dt>Género</dt>

@@ -43,36 +43,34 @@ async function llenarPaciente(pagina: Page) {
   await pagina.getByLabel('Motivo de consulta').fill('Control de prueba');
 }
 
-async function agendar(pagina: Page): Promise<{ hora: string; codigo: string }> {
+async function agendar(pagina: Page): Promise<string> {
   const hora = await elegirPrimeraLibre(pagina);
   await llenarPaciente(pagina);
   await pagina.getByRole('button', { name: 'Agendar cita' }).click();
   await expect(pagina.getByRole('dialog', { name: 'Cita agendada' })).toBeVisible();
-  const codigo = await pagina.locator('.codigo').innerText();
   await pagina.getByRole('button', { name: 'Listo' }).click();
-  return { hora, codigo };
+  return hora;
 }
 
-async function cancelarComoInvitado(pagina: Page, codigo: string) {
+async function cancelarComoInvitado(pagina: Page) {
   await pagina.goto('/invitado/mi-cita');
   await pagina.getByLabel('Documento del paciente').fill(DOCUMENTO);
-  await pagina.getByLabel('Código de la cita').fill(codigo);
-  await pagina.getByRole('button', { name: 'Buscar cita' }).click();
-  await pagina.getByRole('button', { name: 'Cancelar cita' }).click();
+  await pagina.getByRole('button', { name: 'Buscar citas' }).click();
+  await pagina.getByRole('button', { name: 'Cancelar cita' }).first().click();
   await pagina.getByRole('button', { name: 'Sí, cancelar' }).click();
   await expect(pagina.getByText('La cita está cancelada')).toBeVisible();
 }
 
 test('el invitado agenda, la hora queda ocupada, y al cancelar se libera', async ({ page }) => {
   await abrirSemanaSiguiente(page);
-  const { hora, codigo } = await agendar(page);
+  const hora = await agendar(page);
 
   await abrirSemanaSiguiente(page);
   const cupo = horas(page).filter({ hasText: hora });
   await expect(cupo).toContainText('Ocupada');
   await expect(cupo).toBeDisabled();
 
-  await cancelarComoInvitado(page, codigo);
+  await cancelarComoInvitado(page);
   await abrirSemanaSiguiente(page);
   await expect(horas(page).filter({ hasText: hora })).toContainText('Disponible');
 });
@@ -84,13 +82,13 @@ test('si dos personas eligen la misma hora, solo la primera la obtiene', async (
   await elegirPrimeraLibre(otra);
   await llenarPaciente(otra);
 
-  const { hora, codigo } = await agendar(page);
+  const hora = await agendar(page);
   await otra.getByRole('button', { name: 'Agendar cita' }).click();
 
   await expect(otra.getByRole('alert')).toHaveText('Esa hora ya está ocupada. Elija otra.');
   await otra.getByRole('button', { name: 'Elegir otra hora' }).click();
   await expect(horas(otra).filter({ hasText: hora })).toBeDisabled();
-  await cancelarComoInvitado(page, codigo);
+  await cancelarComoInvitado(page);
 });
 
 test('los datos inválidos se señalan en su campo', async ({ page }) => {
@@ -107,7 +105,7 @@ test('los datos inválidos se señalan en su campo', async ({ page }) => {
 
 test('el médico ingresa, ve la cita en su agenda y la cancela', async ({ page }) => {
   await abrirSemanaSiguiente(page);
-  const { hora } = await agendar(page);
+  const hora = await agendar(page);
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Soy médico' }).click();
@@ -126,6 +124,11 @@ test('el médico ingresa, ve la cita en su agenda y la cancela', async ({ page }
   await expect(fila).toContainText('Paciente De Prueba');
   await fila.getByRole('button', { name: /^Ver los datos de/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Control de prueba');
+  await page.getByRole('button', { name: 'Observación' }).click();
+  await page.getByLabel('Observación', { exact: true }).fill('Trae exámenes de prueba');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(fila).toContainText('Trae exámenes de prueba');
+  await fila.getByRole('button', { name: /^Ver los datos de/ }).click();
   await page.getByRole('button', { name: 'Cancelar cita' }).click();
   await page.getByRole('button', { name: 'Sí, cancelar' }).click();
   await expect(fila).toHaveCount(0);

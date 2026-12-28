@@ -56,14 +56,14 @@ test('el invitado entra sin iniciar sesión y ve las horas ocupadas bloqueadas',
   expect(screen.getByRole('button', { name: /8:20 a. m.\s*Disponible/ })).toBeEnabled();
 });
 
-test('agenda y muestra el código', async () => {
+test('agenda y confirma la cita', async () => {
   const pedir = simularApi({
     ...PUBLICAS,
     'POST /api/citas': {
       estado: 201,
       cuerpo: {
-        codigo: 'ABCDEFGHJK', medico: MEDICO.nombre, especialidad: MEDICO.especialidad,
-        inicio: CUPOS[1]!.inicio, fin: CUPOS[1]!.fin, estado: 'PROGRAMADA', paciente: 'Paciente De Prueba',
+        id: 5, medico: MEDICO.nombre, especialidad: MEDICO.especialidad,
+        inicio: CUPOS[1]!.inicio, fin: CUPOS[1]!.fin, estado: 'PROGRAMADA',
       },
     },
   });
@@ -80,7 +80,7 @@ test('agenda y muestra el código', async () => {
   await usuario.type(screen.getByLabelText('Motivo de consulta'), 'Control de prueba');
   await usuario.click(screen.getByRole('button', { name: 'Agendar cita' }));
 
-  expect(await screen.findByText('ABCDEFGHJK')).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: 'Cita agendada' })).toBeInTheDocument();
   const envio = pedir.mock.calls.find(([, opciones]) => opciones?.method === 'POST');
   expect(JSON.parse(String(envio?.[1]?.body))).toEqual({
     medicoId: 1,
@@ -138,7 +138,7 @@ test('el médico ve los datos del paciente y cancela una cita tras confirmar', a
   );
   const cita = () => ({
     id: 7, inicio: fecha, fin: fecha, estado,
-    paciente: PACIENTE, motivo: 'Control de prueba',
+    paciente: PACIENTE, motivo: 'Control de prueba', observacion: null,
   });
   simularApi({
     'GET /api/agenda': () => ({ cuerpo: [cita()] }),
@@ -170,4 +170,62 @@ test('al cambiar de hora se conservan los datos escritos', async () => {
 
   await usuario.click(screen.getByRole('button', { name: /8:20 a. m./ }));
   expect(screen.getByLabelText('Nombres')).toHaveValue('Paciente');
+});
+
+test('el invitado consulta y cancela solo con su documento', async () => {
+  const cita = {
+    id: 5, medico: MEDICO.nombre, especialidad: MEDICO.especialidad,
+    inicio: '2099-01-05T08:00:00', fin: '2099-01-05T08:20:00', estado: 'PROGRAMADA',
+  };
+  const pedir = simularApi({
+    'POST /api/citas/consulta': { cuerpo: [cita] },
+    'POST /api/citas/5/cancelacion': { cuerpo: { ...cita, estado: 'CANCELADA' } },
+  });
+  const usuario = abrir('/invitado/mi-cita');
+  await usuario.type(screen.getByLabelText('Documento del paciente'), '10200300');
+  await usuario.click(screen.getByRole('button', { name: 'Buscar citas' }));
+  await usuario.click(await screen.findByRole('button', { name: 'Cancelar cita' }));
+  await usuario.click(screen.getByRole('button', { name: 'Sí, cancelar' }));
+
+  expect(await screen.findByText('La cita está cancelada y la hora quedó libre.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Cancelar cita' })).not.toBeInTheDocument();
+  expect(pedir.mock.calls.at(-1)?.[1]?.body).toBe('{"documento":"10200300"}');
+});
+
+test('si el paciente no llega, el médico lo anota y adelanta otra cita', async () => {
+  sessionStorage.setItem(
+    'agenda.sesion',
+    JSON.stringify({ token: 't', expiraEn: new Date(Date.now() + 60_000).toISOString(), medico: MEDICO }),
+  );
+  const base = { paciente: PACIENTE, motivo: 'Control', observacion: null as string | null, estado: 'PROGRAMADA' };
+  const ausente = { ...base, id: 1, inicio: `${HOY}T00:00:00`, fin: `${HOY}T23:59:58` };
+  const posterior = {
+    ...base, id: 2, inicio: `${HOY}T23:59:59`, fin: `${HOY}T23:59:59`,
+    paciente: { ...PACIENTE, nombres: 'Otra', apellidos: 'Persona' },
+  };
+  const pedir = simularApi({
+    'GET /api/agenda': () => ({ cuerpo: [ausente, posterior] }),
+    'POST /api/agenda/citas/1/observacion': () => {
+      Object.assign(ausente, { estado: 'NO_ASISTIO', observacion: 'No contestó' });
+      return { cuerpo: ausente };
+    },
+    'POST /api/agenda/citas/2/adelanto': () => ({ cuerpo: Object.assign(posterior, { inicio: ausente.inicio }) }),
+  });
+  const usuario = abrir('/medico');
+  await usuario.click(await screen.findByRole('button', { name: 'Ver los datos de Paciente De Prueba' }));
+  await usuario.click(screen.getByRole('button', { name: 'Observación' }));
+  await usuario.selectOptions(screen.getByLabelText('¿Qué pasó con la cita?'), 'No se presentó');
+  await usuario.type(screen.getByLabelText('Observación'), 'No contestó');
+  await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+
+  await usuario.click(await screen.findByRole('radio', { name: /Otra Persona/ }));
+  await usuario.click(screen.getByRole('button', { name: 'Adelantar cita' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.getByText('No asistió')).toBeInTheDocument();
+  expect(screen.getByText('Observación: No contestó')).toBeInTheDocument();
+  const enviado = (ruta: string) =>
+    JSON.parse(String(pedir.mock.calls.find(([url]) => url.endsWith(ruta))?.[1]?.body));
+  expect(enviado('/1/observacion')).toEqual({ novedad: 'NO_ASISTIO', observacion: 'No contestó' });
+  expect(enviado('/2/adelanto')).toEqual({ inicio: `${HOY}T00:00:00` });
 });

@@ -2,8 +2,8 @@
 
 Aplicación web para programar, consultar y cancelar citas médicas del Instituto Cardiovascular.
 
-- **Invitado:** entra sin cuenta, ve las horas libres y ocupadas, agenda, y cancela con documento y código.
-- **Médico:** ingresa con correo y contraseña, ve su propia agenda por semana y cancela citas.
+- **Invitado:** entra sin cuenta, ve las horas libres y ocupadas, agenda, y consulta o cancela con su documento.
+- **Médico:** ingresa con correo y contraseña, ve su propia agenda, deja observaciones, cancela y aprovecha las horas libres.
 
 | Carpeta | Contenido |
 |---|---|
@@ -64,10 +64,13 @@ GitLab CI corre las demás, el lint, la compilación y una búsqueda de secretos
 | `GET /api/medicos/{id}/horarios` | Público | Días y horas de atención |
 | `GET /api/medicos/{id}/disponibilidad?fecha=` | Público | Horas del día y su estado |
 | `POST /api/citas` | Público | Agendar |
-| `POST /api/citas/consulta` | Documento y código | Ver una cita |
-| `POST /api/citas/cancelacion` | Documento y código | Cancelar una cita |
+| `POST /api/citas/consulta` | Documento | Ver las próximas citas |
+| `POST /api/citas/{id}/cancelacion` | Documento | Cancelar una cita |
 | `POST /api/auth/login` | Público | Ingreso del médico |
 | `GET /api/agenda?desde=&hasta=` | Token | Agenda propia, hasta 31 días |
 | `POST /api/agenda/citas/{id}/cancelacion` | Token | Cancelar una cita propia |
+| `POST /api/agenda/citas/{id}/observacion` | Token | Dejar una observación o informar una novedad |
+| `POST /api/agenda/citas/{id}/adelanto` | Token | Adelantar una cita a una hora libre |
+| `POST /api/agenda/citas` | Token | Atender a otra persona en una hora libre |
 
 Los errores siguen RFC 9457 (`application/problem+json`) y añaden un `codigo` estable.
