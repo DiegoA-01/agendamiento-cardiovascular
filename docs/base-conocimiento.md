@@ -1,0 +1,32 @@
+# Base de conocimiento
+
+## Glosario
+
+- **Cita:** reserva de un rato del médico para un paciente. Estados: `PROGRAMADA`, `CANCELADA`.
+- **Cupo:** bloque del horario. Estados: `DISPONIBLE`, `OCUPADO`, `SIN_ANTICIPACION`.
+- **Código de cita:** clave aleatoria que recibe el invitado al agendar.
+- **Invitado:** quien agenda sin iniciar sesión, sea el paciente o la auxiliar.
+
+## Decisiones técnicas
+
+1. **El cruce se impide dos veces.** El servicio consulta y da un mensaje claro. La restricción de
+   exclusión `cita_sin_cruce` de PostgreSQL lo garantiza si dos personas agendan a la vez.
+2. **Fechas como `LocalDateTime` en hora de Bogotá.** Hay una sola sede y Colombia no cambia de hora.
+   El "ahora" sale siempre de un `Clock` inyectado, lo que permite probar las reglas con hora fija.
+3. **Los datos del paciente van en la cita.** Sin tabla de pacientes, un invitado no puede
+   sobrescribir ni descubrir los datos de otra persona con solo escribir su documento.
+4. **Documento y código viajan en el cuerpo de un POST,** nunca en la dirección, para que no
+   queden en registros ni en el historial del navegador.
+5. **JWT solo para médicos,** firmado con HS256 y con vencimiento. Un invitado no recibe token.
+   No hay token de renovación: al vencer se vuelve a ingresar.
+6. **El médico sale del token,** nunca de un parámetro. Pedir una cita ajena responde 404.
+
+## Datos de la agenda anterior
+
+Sirven solo para entender el problema. Tienen fechas en varios formatos, estados con mayúsculas
+mezcladas, duraciones y teléfonos vacíos, y un cruce real. No se importan ni se versionan.
+
+## Límites conocidos
+
+- El ingreso no limita intentos fallidos. Debe resolverse antes de producción.
+- Un token emitido sigue siendo válido hasta vencer, aunque el médico cierre sesión.

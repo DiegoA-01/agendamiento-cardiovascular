@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: citas
+      POSTGRES_USER: ${DB_USUARIO:-citas}
+      POSTGRES_PASSWORD: ${DB_CLAVE:-citas-solo-local}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - datos:/var/lib/postgresql
+      - ./docker/crear-base-pruebas.sql:/docker-entrypoint-initdb.d/crear-base-pruebas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d citas"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  datos:

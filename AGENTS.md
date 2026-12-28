@@ -1,0 +1,30 @@
+# Instrucciones para agentes
+
+Agenda de citas médicas. API en Spring Boot (raíz) e interfaz en React (`frontend/`).
+Lea `docs/requerimientos.md` antes de tocar reglas y `docs/base-conocimiento.md` antes de cambiar el diseño.
+
+## Reglas que no se rompen
+
+- Nunca versionar ni copiar el contenido de `.agents/docs/`: trae datos personales y credenciales.
+- No usar datos reales de pacientes en pruebas, ejemplos ni capturas. Inventarlos.
+- No escribir datos de pacientes, claves ni tokens en los registros.
+- Nunca llamar `LocalDateTime.now()` sin el `Clock` inyectado.
+- El esquema solo cambia con una migración nueva de Flyway. No editar una ya aplicada.
+- Una regla de negocio nueva entra con su prueba y con su fila en los requerimientos.
+
+## Convenciones
+
+- Dominio y mensajes en español. Paquetes por función: `cita`, `medico`, `seguridad`, `comun`.
+- Los controladores solo traducen HTTP. Las reglas viven en los servicios.
+- Rechazos de negocio: `ReglaNegocioException` con código estable y mensaje para el usuario.
+- React: lo reutilizable va en `src/componentes`, las pantallas en `src/paginas`. Nada de `fetch` fuera de `src/api`.
+- Commits convencionales. Ramas `feature/*` desde `develop`, integradas con `--no-ff`.
+
+## Verificación
+
+```
+./mvnw test              # unitarias, sin base de datos
+docker compose up -d
+./mvnw verify            # añade integración con PostgreSQL y cobertura
+cd frontend && npm run lint && npm test && npm run build
+```
