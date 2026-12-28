@@ -1,0 +1,88 @@
+# Las mismas validaciones de .gitlab-ci.yml. Si cambia una, cambie la otra.
+name: Integración continua
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Compila, corre las pruebas unitarias y de integración, y exige la cobertura mínima.
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: citas_pruebas
+          POSTGRES_USER: citas
+          POSTGRES_PASSWORD: solo-para-ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U citas -d citas_pruebas"
+          --health-interval 3s
+          --health-retries 20
+    env:
+      DB_URL_PRUEBAS: jdbc:postgresql://localhost:5432/citas_pruebas
+      DB_USUARIO: citas
+      DB_CLAVE: solo-para-ci
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - run: ./mvnw --batch-mode --no-transfer-progress verify
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-pruebas-y-cobertura
+          path: |
+            backend/target/surefire-reports
+            backend/target/failsafe-reports
+            backend/target/site/jacoco
+          retention-days: 7
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # Revisa todo el historial: ninguna clave debe quedar versionada.
+  secretos:
+    name: Secretos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.0 git --redact --verbose .
