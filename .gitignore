@@ -1,0 +1,51 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Material del area: contiene datos personales y credenciales ###
+.agents/docs/
+
+### Secretos y configuracion local ###
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+### Herramientas del IDE ###
+.github/modernize/
+
+### Frontend ###
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
