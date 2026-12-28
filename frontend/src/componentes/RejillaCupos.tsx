@@ -1,29 +1,32 @@
-import type { Cupo, EstadoCupo } from '../api/tipos';
-import { hora } from '../utilidades/fechas';
-
-const LEYENDA: Record<EstadoCupo, string> = {
-  DISPONIBLE: 'Disponible',
-  OCUPADO: 'Ocupada',
-  SIN_ANTICIPACION: 'Muy pronto',
-};
+import type { Cupo } from '../api/tipos';
+import { ahoraEnBogota, hora } from '../utilidades/fechas';
 
 type Props = { cupos: Cupo[]; elegido?: string; alElegir: (inicio: string) => void };
 
 /** Todas las horas del turno. Las ocupadas se ven, pero no se pueden elegir. */
 export function RejillaCupos({ cupos, elegido, alElegir }: Props) {
+  const ahora = ahoraEnBogota();
+
+  function leyenda({ inicio, estado }: Cupo) {
+    if (inicio === elegido) return 'Elegida';
+    if (estado === 'DISPONIBLE') return 'Disponible';
+    if (estado === 'OCUPADO') return 'Ocupada';
+    return inicio < ahora ? 'Ya pasó' : 'Muy pronto';
+  }
+
   return (
     <div className="cupos" role="group" aria-label="Hora">
-      {cupos.map(({ inicio, estado }) => (
+      {cupos.map((cupo) => (
         <button
-          key={inicio}
+          key={cupo.inicio}
           type="button"
-          className={`cupo cupo-${estado.toLowerCase()}`}
-          disabled={estado !== 'DISPONIBLE'}
-          aria-pressed={inicio === elegido}
-          onClick={() => alElegir(inicio)}
+          className={`cupo cupo-${cupo.estado.toLowerCase()}`}
+          disabled={cupo.estado !== 'DISPONIBLE'}
+          aria-pressed={cupo.inicio === elegido}
+          onClick={() => alElegir(cupo.inicio)}
         >
-          <b>{hora(inicio)}</b>
-          <small>{inicio === elegido ? 'Elegida' : LEYENDA[estado]}</small>
+          <b>{hora(cupo.inicio)}</b>
+          <small>{leyenda(cupo)}</small>
         </button>
       ))}
     </div>

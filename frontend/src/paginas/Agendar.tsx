@@ -9,7 +9,7 @@ import { FichaCita } from '../componentes/FichaCita';
 import { ListaMedicos } from '../componentes/ListaMedicos';
 import { RejillaCupos } from '../componentes/RejillaCupos';
 import { SelectorSemana } from '../componentes/SelectorSemana';
-import { diaDeSemana, fechaLarga, hora, hoyEnBogota, mayusculaInicial, sumarDias } from '../utilidades/fechas';
+import { ahoraEnBogota, diaDeSemana, fechaLarga, hora, hoyEnBogota, mayusculaInicial, sumarDias } from '../utilidades/fechas';
 import { useRecurso } from '../utilidades/useRecurso';
 
 const REFRESCAR_CUPOS_MS = 30_000;
@@ -133,6 +133,9 @@ export function Agendar() {
             </Aviso>
           ) : (
             <Carga filas={12} clase="cupo" />
+          )}
+          {cupos.datos?.some((cupo) => cupo.estado === 'SIN_ANTICIPACION' && cupo.inicio > ahoraEnBogota()) && (
+            <p className="campo-ayuda">Las citas se agendan con al menos 2 horas de anticipación.</p>
           )}
           {cupos.datos && libres === 0 && horarios.datos && (
             <Aviso

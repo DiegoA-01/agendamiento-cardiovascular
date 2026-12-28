@@ -36,6 +36,12 @@ class PacienteRequestTest {
         assertThat(errores("10200300", telefono)).isEqualTo(1);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "     ", "Ana", "Ana "})
+    void unNombreInvalidoTieneUnSoloMensaje(String nombre) {
+        assertThat(validador.validate(new PacienteRequest("10200300", nombre, "3000000000"))).hasSize(1);
+    }
+
     private int errores(String documento, String telefono) {
         return validador.validate(new PacienteRequest(documento, "Paciente De Prueba", telefono)).size();
     }

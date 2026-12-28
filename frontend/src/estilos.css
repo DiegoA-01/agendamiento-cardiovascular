@@ -131,6 +131,8 @@ form { display: grid; gap: 16px; }
 .cupo[aria-pressed='true'] small { color: #fff; }
 .cupo:disabled { border-color: transparent; background: var(--relieve); color: var(--gris); cursor: not-allowed; }
 .cupo:disabled b { font-weight: 400; }
+.cupo-ocupado:disabled { background: var(--acento-pista); }
+.cupo-ocupado:disabled :is(b, small) { color: var(--acento-tinta); }
 .cupo-ocupado:disabled b { text-decoration: line-through; }
 
 .resumen { padding-top: 16px; border-top: 1px solid var(--regla); }

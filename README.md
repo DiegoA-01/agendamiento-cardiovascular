@@ -1,0 +1,58 @@
+# Agenda de Consulta Externa
+
+Aplicación web para programar, consultar y cancelar citas médicas del Instituto Cardiovascular.
+
+- **Invitado:** entra sin cuenta, ve las horas libres y ocupadas, agenda, y cancela con documento y código.
+- **Médico:** ingresa con correo y contraseña, ve su propia agenda por semana y cancela citas.
+
+| Carpeta | Contenido |
+|---|---|
+| [`backend/`](backend) | API: Java 25, Spring Boot 4, Spring Data JPA, Flyway, JWT. Monolito modular |
+| [`frontend/`](frontend) | Interfaz: React 19, TypeScript y Vite |
+| [`docs/`](docs) | [Requerimientos](docs/requerimientos.md) y [base de conocimiento](docs/base-conocimiento.md) |
+| [`AGENTS.md`](AGENTS.md) | Instrucciones con las que trabaja el agente de IA |
+
+## Arranque
+
+Necesita JDK 25, Node 24 y Docker.
+
+1. Copie `.env.example` como `.env` y escriba un `JWT_SECRETO` de 32 caracteres o más.
+2. Inicie la base de datos: `docker compose up -d`
+3. Inicie la API: `cd backend` y `./mvnw spring-boot:run` (en Windows, `.\mvnw.cmd spring-boot:run`)
+4. En otra terminal, inicie la interfaz: `cd frontend`, `npm install` y `npm run dev`
+5. Abra <http://localhost:5173>
+
+PostgreSQL queda en el puerto 5433 para no chocar con una instalación local.
+
+### Médicos de ejemplo
+
+`hernan.villamizar@citas.test`, `yolima.castellanos@citas.test`, `oscar.pinzon@citas.test` y
+`marcela.afanador@citas.test`. Su clave es la de `MEDICOS_CLAVE_INICIAL` en el `.env` del primer arranque.
+
+## Pruebas
+
+| Qué | Dónde | Comando |
+|---|---|---|
+| Unitarias (JUnit y Mockito) y límites entre módulos | `backend` | `./mvnw test` |
+| Lo anterior, más integración con PostgreSQL y cobertura | `backend` | `./mvnw verify` |
+| Componentes y fechas | `frontend` | `npm test` |
+| Funcionales, en Chrome y con todo encendido | `frontend` | `npm run test:funcionales` |
+
+Las funcionales arrancan la API y la interfaz si no están encendidas. Para usar Edge: `NAVEGADOR=msedge`.
+GitLab CI corre las demás, el lint, la compilación y una búsqueda de secretos en el historial.
+
+## API
+
+| Método y ruta | Acceso | Uso |
+|---|---|---|
+| `GET /api/medicos` | Público | Médicos |
+| `GET /api/medicos/{id}/horarios` | Público | Días y horas de atención |
+| `GET /api/medicos/{id}/disponibilidad?fecha=` | Público | Horas del día y su estado |
+| `POST /api/citas` | Público | Agendar |
+| `POST /api/citas/consulta` | Documento y código | Ver una cita |
+| `POST /api/citas/cancelacion` | Documento y código | Cancelar una cita |
+| `POST /api/auth/login` | Público | Ingreso del médico |
+| `GET /api/agenda?desde=&hasta=` | Token | Agenda propia, hasta 31 días |
+| `POST /api/agenda/citas/{id}/cancelacion` | Token | Cancelar una cita propia |
+
+Los errores siguen RFC 9457 (`application/problem+json`) y añaden un `codigo` estable.
