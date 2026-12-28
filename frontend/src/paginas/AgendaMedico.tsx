@@ -6,6 +6,7 @@ import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../componentes/Boton';
 import { Carga } from '../componentes/Carga';
 import { ConfirmarCancelacion } from '../componentes/ConfirmarCancelacion';
+import { DetalleCita } from '../componentes/DetalleCita';
 import { EstadoCita } from '../componentes/EstadoCita';
 import { Marco } from '../componentes/Marco';
 import { SelectorSemana } from '../componentes/SelectorSemana';
@@ -19,6 +20,7 @@ import {
   mayusculaInicial,
   sumarDias,
 } from '../utilidades/fechas';
+import { nombreCompleto, resumenPaciente } from '../utilidades/paciente';
 import { useRecurso } from '../utilidades/useRecurso';
 
 const REFRESCAR_AGENDA_MS = 60_000;
@@ -48,6 +50,7 @@ function Agenda({ sesion }: { sesion: Sesion }) {
   const hoy = hoyEnBogota();
   const [fecha, setFecha] = useState(hoy);
   const [porCancelar, setPorCancelar] = useState<CitaAgenda>();
+  const [abierta, setAbierta] = useState<CitaAgenda>();
   const lunes = lunesDe(fecha);
 
   const semana = useRecurso(
@@ -135,8 +138,8 @@ function Agenda({ sesion }: { sesion: Sesion }) {
               <tr>
                 <th scope="col">Hora</th>
                 <th scope="col">Paciente</th>
-                <th scope="col">Documento</th>
-                <th scope="col">Teléfono</th>
+                <th scope="col">Motivo de consulta</th>
+                <th scope="col">EPS</th>
                 <th scope="col">Estado</th>
                 <th scope="col">
                   <span className="solo-lector">Acción</span>
@@ -150,19 +153,29 @@ function Agenda({ sesion }: { sesion: Sesion }) {
                     <b>{hora(cita.inicio)}</b>
                     <small>a {hora(cita.fin)}</small>
                   </td>
-                  <td data-campo="paciente">{cita.nombre}</td>
-                  <td data-campo="documento">{cita.documento}</td>
-                  <td data-campo="telefono">
-                    <a href={`tel:${cita.telefono}`}>{cita.telefono}</a>
+                  <td data-campo="paciente">
+                    <b>{nombreCompleto(cita.paciente)}</b>
+                    <small>{resumenPaciente(cita.paciente)}</small>
                   </td>
+                  <td data-campo="motivo">
+                    <span>{cita.motivo ?? '—'}</span>
+                  </td>
+                  <td data-campo="eps">{cita.paciente.eps ?? '—'}</td>
                   <td data-campo="estado">
                     <EstadoCita estado={cita.estado} />
                   </td>
                   <td data-campo="accion">
+                    <Boton
+                      variante="secundario"
+                      aria-label={`Ver los datos de ${nombreCompleto(cita.paciente)}`}
+                      onClick={() => setAbierta(cita)}
+                    >
+                      Ver datos
+                    </Boton>
                     {cita.estado === 'PROGRAMADA' && cita.inicio > ahora && (
                       <Boton
-                        variante="secundario"
-                        aria-label={`Cancelar la cita de ${cita.nombre}`}
+                        variante="peligro"
+                        aria-label={`Cancelar la cita de ${nombreCompleto(cita.paciente)}`}
                         onClick={() => setPorCancelar(cita)}
                       >
                         Cancelar
@@ -176,10 +189,12 @@ function Agenda({ sesion }: { sesion: Sesion }) {
         )}
       </section>
 
+      {abierta && <DetalleCita cita={abierta} alCerrar={() => setAbierta(undefined)} />}
+
       {porCancelar && (
         <ConfirmarCancelacion
           inicio={porCancelar.inicio}
-          detalle={`de ${porCancelar.nombre}`}
+          detalle={`de ${nombreCompleto(porCancelar.paciente)}`}
           cancelar={() => cancelar(porCancelar)}
           alCerrar={() => setPorCancelar(undefined)}
         />

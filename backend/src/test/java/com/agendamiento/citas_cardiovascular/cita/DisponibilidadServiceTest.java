@@ -12,7 +12,6 @@ import com.agendamiento.citas_cardiovascular.cita.dto.CupoResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.CupoResponse.Estado;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
 import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
-import com.agendamiento.citas_cardiovascular.cita.entity.Paciente;
 import com.agendamiento.citas_cardiovascular.cita.repository.CitaRepository;
 import com.agendamiento.citas_cardiovascular.cita.service.DisponibilidadService;
 import com.agendamiento.citas_cardiovascular.horario.service.HorarioService;
@@ -86,6 +85,6 @@ class DisponibilidadServiceTest {
 
     private static Cita cita(LocalDateTime inicio) {
         return new Cita("ABCDEFGHJK", 4L, inicio, inicio.plusMinutes(30),
-                new Paciente("10200300", "Paciente De Prueba", "3000000000"), inicio.minusDays(1));
+                Datos.paciente(), "Control", inicio.minusDays(1));
     }
 }

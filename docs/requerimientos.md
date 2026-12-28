@@ -14,8 +14,11 @@ Cuando dos fuentes se contradicen, manda la más reciente.
 | RN-04 | La duración la fija el sistema: 20 minutos en medicina general, 30 en cardiología. | Acta |
 | RN-05 | La cita cabe completa en el horario del médico, en un día en que atiende. Terminar a la hora de cierre es válido. | Acta |
 | RN-06 | Todo rechazo explica el motivo en lenguaje claro. | Acta |
-| RN-07 | Del paciente se guardan documento, nombre completo y teléfono. | Acta |
+| RN-07 | Del paciente se guardan nombres, apellidos, documento, teléfono, correo, edad, género, EPS y motivo de consulta. Todos son obligatorios. | Acta (documento, nombre y teléfono) y decisión de producto |
 | RN-08 | Las fechas y horas son las de Bogotá (`America/Bogota`). | Decisión de producto |
+| RN-09 | El teléfono es colombiano y de 10 números: celular que empieza por 3 o fijo que empieza por 60. Se acepta con +57. | Decisión de producto |
+| RN-10 | El correo de cada médico es único, sin distinguir mayúsculas. | Decisión de producto |
+| RN-11 | La sesión del médico vence a los 10 minutos de ingresar. | Decisión de producto |
 
 ### Horarios
 

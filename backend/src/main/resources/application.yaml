@@ -21,6 +21,6 @@ spring:
 app:
   jwt:
     secreto: ${JWT_SECRETO}
-    duracion: ${JWT_DURACION:30m}
+    duracion: ${JWT_DURACION:10m}
   medicos:
     clave-inicial: ${MEDICOS_CLAVE_INICIAL:}

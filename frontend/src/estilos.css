@@ -74,10 +74,13 @@ form { display: grid; gap: 16px; }
 .boton-flecha:disabled { color: var(--control); cursor: not-allowed; }
 
 /* Formularios */
-.campo { display: grid; gap: 6px; }
+.campo { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .campo label { font-weight: 500; }
-.campo input { width: 100%; height: 42px; padding: 0 12px; background: var(--superficie); border: 1px solid var(--control); border-radius: var(--radio-control); }
-.campo input[aria-invalid] { border-color: var(--error); }
+.campo :is(input, select, textarea) { width: 100%; min-height: 42px; padding: 0 12px; background: var(--superficie); border: 1px solid var(--control); border-radius: var(--radio-control); font: inherit; color: inherit; }
+.campo textarea { padding-block: 10px; line-height: 1.45; resize: vertical; }
+.campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+.campos > .campo-ancho { grid-column: 1 / -1; }
+.campo :is(input, select, textarea)[aria-invalid] { border-color: var(--error); }
 .campo-ayuda, .campo-error { font-size: 13px; color: var(--gris); }
 .campo-error { color: var(--error); }
 
@@ -96,7 +99,7 @@ form { display: grid; gap: 16px; }
 .acceso-invitado p { font-size: 17px; }
 
 /* Agendar */
-.agendar { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: var(--espacio); align-items: start; }
+.agendar { display: grid; grid-template-columns: 220px minmax(0, 1fr) 400px; gap: var(--espacio); align-items: start; }
 .medicos { display: grid; gap: 20px; }
 .medicos fieldset { display: grid; gap: 4px; min-width: 0; padding: 0; border: 0; }
 .medicos legend { padding: 0 0 6px; font-weight: 500; }
@@ -163,8 +166,11 @@ form { display: grid; gap: 16px; }
 .agenda td { padding: 10px 12px; border-top: 1px solid var(--regla); }
 .agenda [data-campo='hora'] { white-space: nowrap; }
 .agenda [data-campo='hora'] small { display: block; font-size: 12px; color: var(--gris); }
-.agenda [data-campo='paciente'] { font-weight: 600; }
-.agenda [data-campo='accion'] { text-align: right; }
+.agenda [data-campo='paciente'] small { display: block; font-size: 13px; color: var(--gris); }
+.agenda [data-campo='motivo'] { width: 34%; }
+.agenda [data-campo='motivo'] span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.agenda [data-campo='accion'] { text-align: right; white-space: nowrap; }
+.agenda [data-campo='accion'] .boton + .boton { margin-left: 8px; }
 .agenda [data-proxima] { background: var(--acento-suave); }
 .agenda [data-estado='CANCELADA'] :is(b, a), .agenda [data-estado='CANCELADA'] td { color: var(--gris); font-weight: 400; }
 
@@ -175,6 +181,10 @@ form { display: grid; gap: 16px; }
 .dialogo .aviso { margin-top: 16px; }
 .dialogo .aviso p { margin: 0; }
 .dialogo-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+
+.datos { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin-top: 16px; }
+.datos dt { color: var(--gris); }
+.datos dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
 /* Carga */
 .carga { display: grid; gap: 8px; }
@@ -211,8 +221,11 @@ form { display: grid; gap: 16px; }
   .agenda td { padding: 0; border: 0; }
   .agenda [data-campo='hora'] { grid-column: 1; }
   .agenda [data-campo='estado'] { grid-column: 2; grid-row: 1; text-align: right; }
-  .agenda [data-campo='paciente'], .agenda [data-campo='documento'], .agenda [data-campo='telefono'] { grid-column: 1; }
-  .agenda [data-campo='accion'] { grid-column: 2; grid-row: 2 / 5; align-self: end; }
+  .agenda [data-campo='motivo'] { width: auto; }
+  .agenda :is([data-campo='paciente'], [data-campo='motivo'], [data-campo='eps'], [data-campo='accion']) { grid-column: 1 / -1; }
+  .agenda [data-campo='accion'] { display: flex; gap: 8px; margin-top: 8px; }
+  .agenda [data-campo='accion'] .boton { flex: 1; }
+  .agenda [data-campo='accion'] .boton + .boton { margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

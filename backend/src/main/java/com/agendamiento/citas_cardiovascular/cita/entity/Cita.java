@@ -37,17 +37,20 @@ public class Cita {
     @Embedded
     private Paciente paciente;
 
+    private String motivo;
+
     private LocalDateTime creadaEn;
 
     private LocalDateTime canceladaEn;
 
     public Cita(String codigo, Long medicoId, LocalDateTime inicio, LocalDateTime fin,
-            Paciente paciente, LocalDateTime creadaEn) {
+            Paciente paciente, String motivo, LocalDateTime creadaEn) {
         this.codigo = codigo;
         this.medicoId = medicoId;
         this.inicio = inicio;
         this.fin = fin;
         this.paciente = paciente;
+        this.motivo = motivo;
         this.creadaEn = creadaEn;
         this.estado = EstadoCita.PROGRAMADA;
     }

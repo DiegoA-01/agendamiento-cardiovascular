@@ -2,6 +2,7 @@ package com.agendamiento.citas_cardiovascular.integracion;
 
 import static com.agendamiento.citas_cardiovascular.Datos.LUNES;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -25,6 +27,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -106,10 +109,13 @@ class CitasIT {
     void losDatosInvalidosSeSenalanPorCampo() throws Exception {
         enviar("/api/citas", """
                 {"medicoId": %d, "inicio": "2026-03-30T08:00:00",
-                 "paciente": {"documento": "1", "nombre": "", "telefono": "300 000 0000"}}""".formatted(medicoId))
+                 "paciente": {"documento": "1", "nombres": "", "telefono": "300 000 0000", "edad": 130}}""".formatted(medicoId))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores['paciente.documento']").exists())
-                .andExpect(jsonPath("$.errores['paciente.nombre']").exists())
+                .andExpect(jsonPath("$.errores['paciente.nombres']").exists())
+                .andExpect(jsonPath("$.errores['paciente.edad']").exists())
+                .andExpect(jsonPath("$.errores['paciente.genero']").exists())
+                .andExpect(jsonPath("$.errores['motivo']").exists())
                 .andExpect(jsonPath("$.errores['paciente.telefono']").doesNotExist());
     }
 
@@ -143,7 +149,10 @@ class CitasIT {
 
         agenda(ajeno).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         Integer id = JsonPath.read(cuerpo(agenda(propio)
-                .andExpect(jsonPath("$[0].documento").value("10200300"))
+                .andExpect(jsonPath("$[0].paciente.documento").value("10200300"))
+                .andExpect(jsonPath("$[0].paciente.genero").value("FEMENINO"))
+                .andExpect(jsonPath("$[0].paciente.edad").value(34))
+                .andExpect(jsonPath("$[0].motivo").value("Control de prueba"))
                 .andExpect(jsonPath("$[0].codigo").doesNotExist())), "$[0].id");
 
         cancelar(ajeno, id).andExpect(status().isNotFound());
@@ -154,9 +163,9 @@ class CitasIT {
     @Test
     void elTokenDejaDeServirCuandoVence() throws Exception {
         String token = ingresar(DOCTOR);
-        reloj.ponerEn(LUNES.atTime(5, 29, 59));
+        reloj.ponerEn(LUNES.atTime(5, 9, 59));
         agenda(token).andExpect(status().isOk());
-        reloj.ponerEn(LUNES.atTime(5, 30, 1));
+        reloj.ponerEn(LUNES.atTime(5, 10, 1));
         agenda(token).andExpect(status().isUnauthorized());
     }
 
@@ -168,6 +177,14 @@ class CitasIT {
     }
 
     @Test
+    void dosMedicosNoCompartenCorreoNiCambiandoMayusculas() {
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO medico (nombre, especialidad, correo) VALUES ('Repetido', 'CARDIOLOGIA', ?)",
+                DOCTOR.toUpperCase(Locale.ROOT)))
+                .isInstanceOf(DuplicateKeyException.class);
+    }
+
+    @Test
     void laClaveEquivocadaNoEntra() throws Exception {
         login(DOCTOR, "otra-clave").andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.codigo").value("CREDENCIALES_INVALIDAS"));
@@ -176,7 +193,10 @@ class CitasIT {
     private ResultActions agendar(LocalDateTime inicio) throws Exception {
         return enviar("/api/citas", """
                 {"medicoId": %d, "inicio": "%s",
-                 "paciente": {"documento": "10.200.300", "nombre": "Paciente De Prueba", "telefono": "300 000 0000"}}"""
+                 "motivo": "Control de prueba",
+                 "paciente": {"documento": "10.200.300", "nombres": "Paciente", "apellidos": "De Prueba",
+                              "telefono": "300 000 0000", "correo": "paciente@citas.test", "edad": 34,
+                              "genero": "FEMENINO", "eps": "EPS De Prueba"}}"""
                 .formatted(medicoId, inicio));
     }
 

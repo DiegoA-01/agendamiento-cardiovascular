@@ -26,6 +26,12 @@
 Sirven solo para entender el problema. Tienen fechas en varios formatos, estados con mayúsculas
 mezcladas, duraciones y teléfonos vacíos, y un cruce real. No se importan ni se versionan.
 
+## Datos sensibles
+
+El motivo de consulta es un dato de salud. Solo lo ve el médico de la cita: no aparece en la disponibilidad,
+en la consulta del invitado ni en los registros. Antes de producción, el área debe definir el texto de
+autorización de tratamiento de datos personales (Ley 1581 de 2012).
+
 ## Límites conocidos
 
 - El ingreso no limita intentos fallidos. Debe resolverse antes de producción.

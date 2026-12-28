@@ -57,8 +57,8 @@ public class CitaService {
             throw horaOcupada();
         }
 
-        Cita cita = new Cita(
-                generadorCodigo.nuevo(), medico.getId(), inicio, fin, normalizar(solicitud.paciente()), ahora);
+        Cita cita = new Cita(generadorCodigo.nuevo(), medico.getId(), inicio, fin,
+                normalizar(solicitud.paciente()), solicitud.motivo().strip(), ahora);
         return CitaResponse.de(guardar(cita), medico);
     }
 
@@ -140,8 +140,23 @@ public class CitaService {
     private static Paciente normalizar(PacienteRequest paciente) {
         return new Paciente(
                 compactar(paciente.documento()),
-                paciente.nombre().strip().replaceAll("\\s+", " "),
-                paciente.telefono().replaceAll("[ -]", ""));
+                unirEspacios(paciente.nombres()),
+                unirEspacios(paciente.apellidos()),
+                soloDiezDigitos(paciente.telefono()),
+                paciente.correo().strip().toLowerCase(Locale.ROOT),
+                paciente.edad(),
+                paciente.genero(),
+                unirEspacios(paciente.eps()));
+    }
+
+    private static String unirEspacios(String texto) {
+        return texto.strip().replaceAll("\\s+", " ");
+    }
+
+    /** Quita separadores y el indicativo 57: el teléfono siempre queda de 10 dígitos. */
+    private static String soloDiezDigitos(String telefono) {
+        String digitos = telefono.replaceAll("\\D", "");
+        return digitos.substring(digitos.length() - 10);
     }
 
     private static String compactar(String texto) {
