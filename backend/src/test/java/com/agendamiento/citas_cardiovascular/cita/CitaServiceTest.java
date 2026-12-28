@@ -15,7 +15,7 @@ import com.agendamiento.citas_cardiovascular.Datos;
 import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
-import com.agendamiento.citas_cardiovascular.cita.dto.IdentificarCitaRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.DocumentoRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
@@ -23,7 +23,6 @@ import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
 import com.agendamiento.citas_cardiovascular.cita.entity.Novedad;
 import com.agendamiento.citas_cardiovascular.cita.repository.CitaRepository;
 import com.agendamiento.citas_cardiovascular.cita.service.CitaService;
-import com.agendamiento.citas_cardiovascular.cita.service.GeneradorCodigo;
 import com.agendamiento.citas_cardiovascular.compartido.error.ReglaNegocioException;
 import com.agendamiento.citas_cardiovascular.horario.service.HorarioService;
 import com.agendamiento.citas_cardiovascular.medico.entity.Medico;
@@ -53,8 +52,6 @@ class CitaServiceTest {
     private MedicoService medicoService;
     @Mock
     private HorarioService horarioService;
-    @Mock
-    private GeneradorCodigo generadorCodigo;
 
     private final Medico general = Datos.general();
     private final Medico cardiologa = Datos.cardiologa();
@@ -69,7 +66,6 @@ class CitaServiceTest {
                 .thenReturn(Optional.of(Datos.turno(general, DayOfWeek.MONDAY, 7, 13)));
         lenient().when(horarioService.buscar(4L, MARTES))
                 .thenReturn(Optional.of(Datos.turno(cardiologa, DayOfWeek.TUESDAY, 14, 18)));
-        lenient().when(generadorCodigo.nuevo()).thenReturn("ABCDEFGHJK");
         lenient().when(repositorio.saveAndFlush(any())).thenAnswer(llamada -> llamada.getArgument(0));
     }
 
@@ -153,21 +149,29 @@ class CitaServiceTest {
     }
 
     @Test
-    void elInvitadoCancelaConDocumentoYCodigoEscritosDeCualquierForma() {
+    void elInvitadoCancelaConSuDocumentoEscritoDeCualquierForma() {
         Cita cita = cita(LUNES.atTime(9, 0));
-        when(repositorio.findByCodigoAndPacienteDocumento("ABCDEFGHJK", "10200300")).thenReturn(Optional.of(cita));
+        when(repositorio.findByIdAndPacienteDocumento(7L, "AB10200")).thenReturn(Optional.of(cita));
 
-        CitaResponse respuesta =
-                servicio.cancelarComoInvitado(new IdentificarCitaRequest("10.200.300", "abcde-fghjk"));
+        CitaResponse respuesta = servicio.cancelarComoInvitado(7L, new DocumentoRequest("ab-10.200"));
 
         assertThat(respuesta.estado()).isEqualTo(EstadoCita.CANCELADA);
         assertThat(cita.getCanceladaEn()).isEqualTo(LUNES.atTime(6, 0));
     }
 
     @Test
-    void consultarConDatosEquivocadosNoRevelaCualFallo() {
-        when(repositorio.findByCodigoAndPacienteDocumento(any(), any())).thenReturn(Optional.empty());
-        assertCodigo(() -> servicio.consultar(new IdentificarCitaRequest("1", "2")), "CITA_NO_ENCONTRADA");
+    void elInvitadoNoCancelaCitasDeOtroDocumento() {
+        when(repositorio.findByIdAndPacienteDocumento(7L, "10200300")).thenReturn(Optional.empty());
+        assertCodigo(() -> servicio.cancelarComoInvitado(7L, new DocumentoRequest("10200300")), "CITA_NO_ENCONTRADA");
+    }
+
+    @Test
+    void consultaSoloLasCitasProximasDelDocumento() {
+        when(repositorio.findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
+                "10200300", EstadoCita.PROGRAMADA, LUNES.atTime(6, 0)))
+                .thenReturn(List.of(cita(LUNES.atTime(9, 0))));
+        assertThat(servicio.consultar(new DocumentoRequest("10.200.300")))
+                .extracting(CitaResponse::inicio).containsExactly(LUNES.atTime(9, 0));
     }
 
     @Test
@@ -293,7 +297,7 @@ class CitaServiceTest {
     }
 
     private CitaService servicioEn(LocalDateTime ahora) {
-        return new CitaService(repositorio, medicoService, horarioService, generadorCodigo, Datos.relojEn(ahora));
+        return new CitaService(repositorio, medicoService, horarioService, Datos.relojEn(ahora));
     }
 
     private CitaResponse programar(Long medicoId, LocalDateTime inicio) {
@@ -311,7 +315,7 @@ class CitaServiceTest {
     }
 
     private static Cita cita(LocalDateTime inicio) {
-        return new Cita("ABCDEFGHJK", 1L, inicio, inicio.plusMinutes(20),
+        return new Cita(1L, inicio, inicio.plusMinutes(20),
                 Datos.paciente(), "Control", inicio.minusDays(1));
     }
 

@@ -31,8 +31,6 @@ public class Cita {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String codigo;
-
     private Long medicoId;
 
     private LocalDateTime inicio;
@@ -54,9 +52,8 @@ public class Cita {
     /** Nota del médico. El paciente no la ve. */
     private String observacion;
 
-    public Cita(String codigo, Long medicoId, LocalDateTime inicio, LocalDateTime fin,
+    public Cita(Long medicoId, LocalDateTime inicio, LocalDateTime fin,
             Paciente paciente, String motivo, LocalDateTime creadaEn) {
-        this.codigo = codigo;
         this.medicoId = medicoId;
         this.inicio = inicio;
         this.fin = fin;

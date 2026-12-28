@@ -3,11 +3,12 @@ package com.agendamiento.citas_cardiovascular.cita.service;
 import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
-import com.agendamiento.citas_cardiovascular.cita.dto.IdentificarCitaRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.DocumentoRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.PacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
+import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
 import com.agendamiento.citas_cardiovascular.cita.entity.Paciente;
 import com.agendamiento.citas_cardiovascular.cita.repository.CitaRepository;
 import com.agendamiento.citas_cardiovascular.compartido.error.ReglaNegocioException;
@@ -52,7 +53,6 @@ public class CitaService {
     private final CitaRepository repositorio;
     private final MedicoService medicoService;
     private final HorarioService horarioService;
-    private final GeneradorCodigo generadorCodigo;
     private final Clock reloj;
 
     /**
@@ -62,7 +62,7 @@ public class CitaService {
      * el sistema según la especialidad, por eso no se recibe en la solicitud.
      *
      * @param solicitud médico, hora de inicio, datos del paciente y motivo
-     * @return la cita creada, con el código que el paciente necesita para consultarla o cancelarla
+     * @return la cita creada
      * @throws ReglaNegocioException si alguna regla no se cumple, con el motivo explicado para la persona
      */
     @Transactional
@@ -123,21 +123,29 @@ public class CitaService {
     }
 
     /**
-     * Busca la cita de un invitado. Exige documento y código: el documento solo no basta, porque
-     * cualquiera podría conocerlo.
+     * Citas próximas de un documento, de la más cercana a la más lejana.
      *
-     * @throws ReglaNegocioException si no coinciden, sin revelar cuál de los dos falló
+     * <p>Solo las programadas y sin datos personales, porque el documento no es secreto.
      */
     @Transactional(readOnly = true)
-    public CitaResponse consultar(IdentificarCitaRequest solicitud) {
-        Cita cita = identificar(solicitud);
-        return CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId()));
+    public List<CitaResponse> consultar(DocumentoRequest solicitud) {
+        return repositorio.findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
+                        compactar(solicitud.documento()), EstadoCita.PROGRAMADA, LocalDateTime.now(reloj))
+                .stream()
+                .map(cita -> CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId())))
+                .toList();
     }
 
-    /** Cancela la cita del invitado y deja libre la hora. Se identifica igual que en {@link #consultar}. */
+    /**
+     * Cancela la cita del invitado y deja libre la hora.
+     *
+     * @throws ReglaNegocioException si la cita no existe o es de otro documento; ambos casos responden igual
+     */
     @Transactional
-    public CitaResponse cancelarComoInvitado(IdentificarCitaRequest solicitud) {
-        Cita cita = identificar(solicitud);
+    public CitaResponse cancelarComoInvitado(Long citaId, DocumentoRequest solicitud) {
+        Cita cita = repositorio.findByIdAndPacienteDocumento(citaId, compactar(solicitud.documento()))
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "CITA_NO_ENCONTRADA",
+                        "No encontramos esa cita con ese documento."));
         cita.cancelar(LocalDateTime.now(reloj));
         return CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId()));
     }
@@ -186,7 +194,7 @@ public class CitaService {
             throw horaOcupada();
         }
         Cita cita = new Cita(
-                generadorCodigo.nuevo(), medico.getId(), inicio, fin, normalizar(paciente), motivo.strip(), ahora);
+                medico.getId(), inicio, fin, normalizar(paciente), motivo.strip(), ahora);
         return CitaResponse.de(guardar(cita), medico);
     }
 
@@ -239,14 +247,6 @@ public class CitaService {
         }
     }
 
-    /** Acepta el documento y el código escritos con puntos, guiones o minúsculas. */
-    private Cita identificar(IdentificarCitaRequest solicitud) {
-        return repositorio
-                .findByCodigoAndPacienteDocumento(compactar(solicitud.codigo()), compactar(solicitud.documento()))
-                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "CITA_NO_ENCONTRADA",
-                        "No encontramos una cita con ese documento y ese código."));
-    }
-
     /** Deja los datos en un formato único, para poder buscarlos y compararlos después. */
     private static Paciente normalizar(PacienteRequest paciente) {
         return new Paciente(
@@ -270,6 +270,7 @@ public class CitaService {
         return digitos.substring(digitos.length() - 10);
     }
 
+    /** Deja el documento igual, aunque se escriba con puntos, guiones o minúsculas. */
     private static String compactar(String texto) {
         return texto.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
     }

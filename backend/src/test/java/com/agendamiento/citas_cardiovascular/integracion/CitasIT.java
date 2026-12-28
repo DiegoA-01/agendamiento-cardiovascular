@@ -73,7 +73,7 @@ class CitasIT {
 
     @Test
     void laHoraAgendadaApareceOcupadaYAlCancelarVuelveAQuedarLibre() throws Exception {
-        String codigo = JsonPath.read(cuerpo(agendar(LUNES.atTime(8, 0)).andExpect(status().isCreated())), "$.codigo");
+        Integer id = JsonPath.read(cuerpo(agendar(LUNES.atTime(8, 0)).andExpect(status().isCreated())), "$.id");
 
         disponibilidad().andExpect(jsonPath("$[0].estado").value("OCUPADO"))
                 .andExpect(jsonPath("$[1].estado").value("DISPONIBLE"))
@@ -83,7 +83,7 @@ class CitasIT {
         agendar(LUNES.atTime(8, 20)).andExpect(status().isConflict());
         agendar(LUNES.atTime(8, 30)).andExpect(status().isCreated());
 
-        enviar("/api/citas/cancelacion", identificacion("10200300", codigo))
+        enviar("/api/citas/" + id + "/cancelacion", documento("10200300"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADA"));
         disponibilidad().andExpect(jsonPath("$[0].estado").value("DISPONIBLE"));
         agendar(LUNES.atTime(8, 0)).andExpect(status().isCreated());
@@ -103,9 +103,19 @@ class CitasIT {
     }
 
     @Test
-    void elDocumentoSoloNoBastaParaVerUnaCita() throws Exception {
+    void conElDocumentoSeVenLasCitasProximasSinDatosPersonales() throws Exception {
         agendar(LUNES.atTime(8, 0));
-        enviar("/api/citas/consulta", identificacion("10200300", "ZZZZZZZZZZ")).andExpect(status().isNotFound());
+        Integer id = JsonPath.read(cuerpo(agendar(LUNES.atTime(9, 0))), "$.id");
+
+        enviar("/api/citas/consulta", documento("10.200.300")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("Paciente"))))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("Control"))));
+        enviar("/api/citas/consulta", documento("99999999")).andExpect(jsonPath("$.length()").value(0));
+        enviar("/api/citas/" + id + "/cancelacion", documento("99999999")).andExpect(status().isNotFound());
+
+        reloj.ponerEn(LUNES.atTime(8, 5));
+        enviar("/api/citas/consulta", documento("10200300")).andExpect(jsonPath("$[*].id").value(Matchers.contains(id)));
     }
 
     @Test
@@ -157,8 +167,7 @@ class CitasIT {
                 .andExpect(jsonPath("$[0].paciente.documento").value("10200300"))
                 .andExpect(jsonPath("$[0].paciente.genero").value("FEMENINO"))
                 .andExpect(jsonPath("$[0].paciente.edad").value(34))
-                .andExpect(jsonPath("$[0].motivo").value("Control de prueba"))
-                .andExpect(jsonPath("$[0].codigo").doesNotExist())), "$[0].id");
+                .andExpect(jsonPath("$[0].motivo").value("Control de prueba"))), "$[0].id");
 
         cancelar(ajeno, id).andExpect(status().isNotFound());
         cancelar(propio, id).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADA"));
@@ -193,12 +202,12 @@ class CitasIT {
 
     @Test
     void elInvitadoNoVeLaObservacion() throws Exception {
-        String codigo = JsonPath.read(cuerpo(agendar(LUNES.atTime(8, 0))), "$.codigo");
+        agendar(LUNES.atTime(8, 0));
         String token = ingresar(DOCTOR);
         Integer id = JsonPath.read(cuerpo(agenda(token)), "$[0].id");
         comoMedico(token, "/api/agenda/citas/" + id + "/observacion", "{\"observacion\": \"Nota reservada\"}")
                 .andExpect(status().isOk());
-        enviar("/api/citas/consulta", identificacion("10200300", codigo)).andExpect(status().isOk())
+        enviar("/api/citas/consulta", documento("10200300")).andExpect(status().isOk())
                 .andExpect(content().string(Matchers.not(Matchers.containsString("reservada"))));
     }
 
@@ -269,8 +278,8 @@ class CitasIT {
         return mvc.perform(post(ruta).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
-    private static String identificacion(String documento, String codigo) {
-        return "{\"documento\": \"%s\", \"codigo\": \"%s\"}".formatted(documento, codigo);
+    private static String documento(String documento) {
+        return "{\"documento\": \"%s\"}".formatted(documento);
     }
 
     private static String cuerpo(ResultActions respuesta) throws Exception {

@@ -83,7 +83,7 @@ class DisponibilidadServiceTest {
     }
 
     private static Cita cita(LocalDateTime inicio) {
-        return new Cita("ABCDEFGHJK", 4L, inicio, inicio.plusMinutes(30),
+        return new Cita(4L, inicio, inicio.plusMinutes(30),
                 Datos.paciente(), "Control", inicio.minusDays(1));
     }
 }

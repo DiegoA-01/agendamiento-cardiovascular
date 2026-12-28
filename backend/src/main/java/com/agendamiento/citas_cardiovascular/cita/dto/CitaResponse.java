@@ -5,24 +5,27 @@ import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
 import com.agendamiento.citas_cardiovascular.medico.entity.Medico;
 import java.time.LocalDateTime;
 
-/** Lo que ve el invitado de su propia cita. */
+/**
+ * Lo que ve el invitado de una cita.
+ *
+ * <p>No incluye nombre, teléfono, correo ni motivo: el documento no es secreto, así que quien lo escriba
+ * no debe obtener más datos de la persona.
+ */
 public record CitaResponse(
-        String codigo,
+        Long id,
         String medico,
         String especialidad,
         LocalDateTime inicio,
         LocalDateTime fin,
-        EstadoCita estado,
-        String paciente) {
+        EstadoCita estado) {
 
     public static CitaResponse de(Cita cita, Medico medico) {
         return new CitaResponse(
-                cita.getCodigo(),
+                cita.getId(),
                 medico.getNombre(),
                 medico.getEspecialidad().getNombre(),
                 cita.getInicio(),
                 cita.getFin(),
-                cita.getEstado(),
-                (cita.getPaciente().nombres() + " " + cita.getPaciente().apellidos()).strip());
+                cita.getEstado());
     }
 }

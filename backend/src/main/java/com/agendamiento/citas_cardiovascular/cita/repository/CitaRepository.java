@@ -1,6 +1,7 @@
 package com.agendamiento.citas_cardiovascular.cita.repository;
 
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
+import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -27,8 +28,11 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
     List<Cita> findByMedicoIdAndInicioGreaterThanEqualAndInicioLessThanOrderByInicio(
             Long medicoId, LocalDateTime desde, LocalDateTime hasta);
 
-    /** Exige las dos llaves del invitado a la vez. */
-    Optional<Cita> findByCodigoAndPacienteDocumento(String codigo, String documento);
+    List<Cita> findByPacienteDocumentoAndEstadoAndInicioAfterOrderByInicio(
+            String documento, EstadoCita estado, LocalDateTime ahora);
+
+    /** Impide que un invitado llegue a la cita de otro documento cambiando el número. */
+    Optional<Cita> findByIdAndPacienteDocumento(Long id, String documento);
 
     /** Impide que un médico llegue a la cita de otro cambiando el número. */
     Optional<Cita> findByIdAndMedicoId(Long id, Long medicoId);
