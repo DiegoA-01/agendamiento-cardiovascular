@@ -7,6 +7,10 @@ type Respuesta = { estado?: number; cuerpo: unknown };
 type Rutas = Record<string, Respuesta | (() => Respuesta)>;
 
 const MEDICO = { id: 1, nombre: 'Médico De Prueba', especialidad: 'Medicina general', duracionMinutos: 20 };
+const PACIENTE = {
+  documento: '10200300', nombres: 'Paciente', apellidos: 'De Prueba', telefono: '3000000000',
+  correo: 'paciente@citas.test', edad: 34, genero: 'FEMENINO', eps: 'EPS De Prueba',
+};
 const HOY = hoyEnBogota();
 const CUPOS = [
   { inicio: `${HOY}T08:00:00`, fin: `${HOY}T08:20:00`, estado: 'OCUPADO' },
@@ -65,9 +69,15 @@ test('agenda y muestra el código', async () => {
   });
   const usuario = abrir('/invitado');
   await usuario.click(await screen.findByRole('button', { name: /8:20 a. m./ }));
+  await usuario.type(screen.getByLabelText('Nombres'), 'Paciente');
+  await usuario.type(screen.getByLabelText('Apellidos'), 'De Prueba');
   await usuario.type(screen.getByLabelText('Documento'), '10200300');
-  await usuario.type(screen.getByLabelText('Nombre completo'), 'Paciente De Prueba');
   await usuario.type(screen.getByLabelText('Teléfono'), '3000000000');
+  await usuario.type(screen.getByLabelText('Correo'), 'paciente@citas.test');
+  await usuario.type(screen.getByLabelText('Edad'), '3a4');
+  await usuario.selectOptions(screen.getByLabelText('Género'), 'Femenino');
+  await usuario.type(screen.getByLabelText('EPS'), 'EPS De Prueba');
+  await usuario.type(screen.getByLabelText('Motivo de consulta'), 'Control de prueba');
   await usuario.click(screen.getByRole('button', { name: 'Agendar cita' }));
 
   expect(await screen.findByText('ABCDEFGHJK')).toBeInTheDocument();
@@ -75,7 +85,8 @@ test('agenda y muestra el código', async () => {
   expect(JSON.parse(String(envio?.[1]?.body))).toEqual({
     medicoId: 1,
     inicio: CUPOS[1]!.inicio,
-    paciente: { documento: '10200300', nombre: 'Paciente De Prueba', telefono: '3000000000' },
+    paciente: PACIENTE,
+    motivo: 'Control de prueba',
   });
 });
 
@@ -117,7 +128,7 @@ test('un token rechazado cierra la sesión y avisa', async () => {
   expect(sessionStorage.getItem('agenda.sesion')).toBeNull();
 });
 
-test('el médico cancela una cita tras confirmar', async () => {
+test('el médico ve los datos del paciente y cancela una cita tras confirmar', async () => {
   let estado = 'PROGRAMADA';
   const fecha = `${HOY}T23:59:00`;
   sessionStorage.setItem(
@@ -126,7 +137,7 @@ test('el médico cancela una cita tras confirmar', async () => {
   );
   const cita = () => ({
     id: 7, inicio: fecha, fin: fecha, estado,
-    documento: '10200300', nombre: 'Paciente De Prueba', telefono: '3000000000',
+    paciente: PACIENTE, motivo: 'Control de prueba',
   });
   simularApi({
     'GET /api/agenda': () => ({ cuerpo: [cita()] }),
@@ -136,7 +147,13 @@ test('el médico cancela una cita tras confirmar', async () => {
     },
   });
   const usuario = abrir('/medico');
-  await usuario.click(await screen.findByRole('button', { name: 'Cancelar la cita de Paciente De Prueba' }));
+  await usuario.click(await screen.findByRole('button', { name: 'Ver los datos de Paciente De Prueba' }));
+  const ficha = screen.getByRole('dialog', { name: 'Paciente De Prueba' });
+  for (const dato of ['34 años', 'Femenino', 'EPS De Prueba', '10200300', '3000000000', 'paciente@citas.test', 'Control de prueba']) {
+    expect(ficha).toHaveTextContent(dato);
+  }
+  await usuario.click(screen.getByRole('button', { name: 'Cerrar' }));
+  await usuario.click(screen.getByRole('button', { name: 'Cancelar la cita de Paciente De Prueba' }));
   await usuario.click(screen.getByRole('button', { name: 'Cancelar la cita' }));
 
   expect(await screen.findByText('Cancelada')).toBeInTheDocument();

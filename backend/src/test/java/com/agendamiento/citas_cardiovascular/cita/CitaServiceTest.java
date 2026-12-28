@@ -14,11 +14,9 @@ import static org.mockito.Mockito.when;
 import com.agendamiento.citas_cardiovascular.Datos;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.IdentificarCitaRequest;
-import com.agendamiento.citas_cardiovascular.cita.dto.PacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ProgramarCitaRequest;
 import com.agendamiento.citas_cardiovascular.cita.entity.Cita;
 import com.agendamiento.citas_cardiovascular.cita.entity.EstadoCita;
-import com.agendamiento.citas_cardiovascular.cita.entity.Paciente;
 import com.agendamiento.citas_cardiovascular.cita.repository.CitaRepository;
 import com.agendamiento.citas_cardiovascular.cita.service.CitaService;
 import com.agendamiento.citas_cardiovascular.cita.service.GeneradorCodigo;
@@ -44,9 +42,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 class CitaServiceTest {
-
-    private static final PacienteRequest PACIENTE =
-            new PacienteRequest("10.200.300", "  Paciente   De Prueba ", "300 000-0000");
 
     @Mock
     private CitaRepository repositorio;
@@ -87,7 +82,8 @@ class CitaServiceTest {
         ArgumentCaptor<Cita> guardada = ArgumentCaptor.forClass(Cita.class);
         verify(repositorio).saveAndFlush(guardada.capture());
         assertThat(guardada.getValue().getPaciente())
-                .isEqualTo(new Paciente("10200300", "Paciente De Prueba", "3000000000"));
+                .isEqualTo(Datos.paciente());
+        assertThat(guardada.getValue().getMotivo()).isEqualTo("Control de prueba");
         assertThat(guardada.getValue().getEstado()).isEqualTo(EstadoCita.PROGRAMADA);
     }
 
@@ -208,12 +204,12 @@ class CitaServiceTest {
     }
 
     private CitaResponse programar(Long medicoId, LocalDateTime inicio) {
-        return servicio.programar(new ProgramarCitaRequest(medicoId, inicio, PACIENTE));
+        return servicio.programar(new ProgramarCitaRequest(medicoId, inicio, Datos.pacienteEscrito(), " Control de prueba "));
     }
 
     private static Cita cita(LocalDateTime inicio) {
         return new Cita("ABCDEFGHJK", 1L, inicio, inicio.plusMinutes(20),
-                new Paciente("10200300", "Paciente De Prueba", "3000000000"), inicio.minusDays(1));
+                Datos.paciente(), "Control", inicio.minusDays(1));
     }
 
     private void assertRechazo(Long medicoId, LocalDateTime inicio, String codigo) {

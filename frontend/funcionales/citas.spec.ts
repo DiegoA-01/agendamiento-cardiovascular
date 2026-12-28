@@ -32,9 +32,15 @@ async function elegirPrimeraLibre(pagina: Page): Promise<string> {
 }
 
 async function llenarPaciente(pagina: Page) {
+  await pagina.getByLabel('Nombres').fill('Paciente');
+  await pagina.getByLabel('Apellidos').fill('De Prueba');
   await pagina.getByLabel('Documento').fill(DOCUMENTO);
-  await pagina.getByLabel('Nombre completo').fill('Paciente De Prueba');
   await pagina.getByLabel('Teléfono').fill('300 000 0000');
+  await pagina.getByLabel('Correo').fill('paciente@citas.test');
+  await pagina.getByLabel('Edad').fill('34');
+  await pagina.getByLabel('Género').selectOption('Femenino');
+  await pagina.getByLabel('EPS').fill('EPS De Prueba');
+  await pagina.getByLabel('Motivo de consulta').fill('Control de prueba');
 }
 
 async function agendar(pagina: Page): Promise<{ hora: string; codigo: string }> {
@@ -87,11 +93,13 @@ test('si dos personas eligen la misma hora, solo la primera la obtiene', async (
 test('los datos inválidos se señalan en su campo', async ({ page }) => {
   await abrirSemanaSiguiente(page);
   await elegirPrimeraLibre(page);
-  await page.getByLabel('Documento').fill('12');
+  await llenarPaciente(page);
+  await page.getByLabel('Teléfono').fill('12345');
+  await page.getByLabel('Nombres').fill('');
   await page.getByRole('button', { name: 'Agendar cita' }).click();
 
-  await expect(page.getByLabel('Documento')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByText('Escriba el nombre completo: de 5 a 120 letras.')).toBeVisible();
+  await expect(page.getByLabel('Teléfono')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('Escriba los nombres, solo con letras.')).toBeVisible();
 });
 
 test('el médico ingresa, ve la cita en su agenda y la cancela', async ({ page }) => {
@@ -112,6 +120,9 @@ test('el médico ingresa, ve la cita en su agenda y la cancela', async ({ page }
 
   const fila = page.getByRole('row').filter({ hasText: 'Programada' }).filter({ hasText: hora });
   await expect(fila).toContainText('Paciente De Prueba');
+  await fila.getByRole('button', { name: /^Ver los datos de/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Control de prueba');
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await fila.getByRole('button', { name: /^Cancelar la cita de/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar la cita' }).click();
   await expect(fila).toHaveCount(0);

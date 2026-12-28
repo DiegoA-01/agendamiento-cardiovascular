@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { api, ErrorApi } from '../api/cliente';
-import type { Cita, Horario, Paciente } from '../api/tipos';
+import type { Cita, Horario } from '../api/tipos';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../componentes/Boton';
-import { Campo } from '../componentes/Campo';
 import { Carga } from '../componentes/Carga';
 import { FichaCita } from '../componentes/FichaCita';
+import { aPaciente, FORMULARIO_VACIO, FormularioPaciente } from '../componentes/FormularioPaciente';
 import { ListaMedicos } from '../componentes/ListaMedicos';
 import { RejillaCupos } from '../componentes/RejillaCupos';
 import { SelectorSemana } from '../componentes/SelectorSemana';
@@ -13,7 +13,6 @@ import { ahoraEnBogota, diaDeSemana, fechaLarga, hora, hoyEnBogota, mayusculaIni
 import { useRecurso } from '../utilidades/useRecurso';
 
 const REFRESCAR_CUPOS_MS = 30_000;
-const SIN_DATOS: Paciente = { documento: '', nombre: '', telefono: '' };
 
 function siguienteDiaDeAtencion(desde: string, horarios: Horario[]): string {
   const dias = Array.from({ length: 7 }, (_, i) => sumarDias(desde, i));
@@ -25,7 +24,7 @@ export function Agendar() {
   const [medicoElegido, setMedicoElegido] = useState<number>();
   const [fechaElegida, setFechaElegida] = useState<string>();
   const [inicio, setInicio] = useState<string>();
-  const [paciente, setPaciente] = useState(SIN_DATOS);
+  const [datos, setDatos] = useState(FORMULARIO_VACIO);
   const [error, setError] = useState<ErrorApi>();
   const [enviando, setEnviando] = useState(false);
   const [cita, setCita] = useState<Cita>();
@@ -64,18 +63,16 @@ export function Agendar() {
     setError(undefined);
   }
 
-  function escribir(campo: keyof Paciente) {
-    return (evento: { target: { value: string } }) => setPaciente({ ...paciente, [campo]: evento.target.value });
-  }
-
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     if (!medicoId || !horaElegida) return;
     setEnviando(true);
     setError(undefined);
     try {
-      setCita(await api.programar(medicoId, horaElegida, paciente));
-      setPaciente(SIN_DATOS);
+      setCita(
+        await api.programar({ medicoId, inicio: horaElegida, paciente: aPaciente(datos), motivo: datos.motivo }),
+      );
+      setDatos(FORMULARIO_VACIO);
       setInicio(undefined);
     } catch (causa) {
       setError(causa as ErrorApi);
@@ -156,28 +153,7 @@ export function Agendar() {
         <section className="panel">
           <h2>Paciente</h2>
           <form onSubmit={enviar} noValidate>
-            <Campo
-              etiqueta="Documento"
-              autoComplete="off"
-              value={paciente.documento}
-              onChange={escribir('documento')}
-              error={error?.errores['paciente.documento']}
-            />
-            <Campo
-              etiqueta="Nombre completo"
-              autoComplete="name"
-              value={paciente.nombre}
-              onChange={escribir('nombre')}
-              error={error?.errores['paciente.nombre']}
-            />
-            <Campo
-              etiqueta="Teléfono"
-              type="tel"
-              autoComplete="tel"
-              value={paciente.telefono}
-              onChange={escribir('telefono')}
-              error={error?.errores['paciente.telefono']}
-            />
+            <FormularioPaciente datos={datos} alCambiar={setDatos} errores={error?.errores} />
             <div className="resumen">
               {horaElegida && medico ? (
                 <p>

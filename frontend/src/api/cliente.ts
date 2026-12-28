@@ -5,7 +5,7 @@ import type {
   Horario,
   Identificacion,
   Medico,
-  Paciente,
+  NuevaCita,
   Sesion,
 } from './tipos';
 
@@ -57,8 +57,7 @@ export const api = {
   horarios: (medicoId: number) => pedir<Horario[]>(`/medicos/${medicoId}/horarios`),
   disponibilidad: (medicoId: number, fecha: string) =>
     pedir<Cupo[]>(`/medicos/${medicoId}/disponibilidad?fecha=${fecha}`),
-  programar: (medicoId: number, inicio: string, paciente: Paciente) =>
-    pedir<Cita>('/citas', { metodo: 'POST', cuerpo: { medicoId, inicio, paciente } }),
+  programar: (cita: NuevaCita) => pedir<Cita>('/citas', { metodo: 'POST', cuerpo: cita }),
   consultar: (datos: Identificacion) => pedir<Cita>('/citas/consulta', { metodo: 'POST', cuerpo: datos }),
   cancelar: (datos: Identificacion) => pedir<Cita>('/citas/cancelacion', { metodo: 'POST', cuerpo: datos }),
   ingresar: (correo: string, clave: string) =>

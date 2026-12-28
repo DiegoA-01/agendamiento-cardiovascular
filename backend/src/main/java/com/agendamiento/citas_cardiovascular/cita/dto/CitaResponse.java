@@ -23,6 +23,6 @@ public record CitaResponse(
                 cita.getInicio(),
                 cita.getFin(),
                 cita.getEstado(),
-                cita.getPaciente().nombre());
+                (cita.getPaciente().nombres() + " " + cita.getPaciente().apellidos()).strip());
     }
 }

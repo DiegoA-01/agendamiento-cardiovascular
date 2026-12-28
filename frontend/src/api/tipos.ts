@@ -30,12 +30,27 @@ export type CitaAgenda = {
   inicio: string;
   fin: string;
   estado: EstadoCita;
-  documento: string;
-  nombre: string;
-  telefono: string;
+  motivo: string | null;
+  paciente: PacienteAgenda;
 };
 
-export type Paciente = { documento: string; nombre: string; telefono: string };
+export type Genero = 'MASCULINO' | 'FEMENINO';
+
+export type Paciente = {
+  documento: string;
+  nombres: string;
+  apellidos: string;
+  telefono: string;
+  correo: string;
+  edad: number | null;
+  genero: Genero | null;
+  eps: string;
+};
+
+/** Las citas anteriores a estos campos los traen vacíos. */
+export type PacienteAgenda = Omit<Paciente, 'correo' | 'eps'> & { correo: string | null; eps: string | null };
+
+export type NuevaCita = { medicoId: number; inicio: string; paciente: Paciente; motivo: string };
 
 export type Identificacion = { documento: string; codigo: string };
 
