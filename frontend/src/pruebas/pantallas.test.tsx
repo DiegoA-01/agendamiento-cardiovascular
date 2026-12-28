@@ -107,13 +107,14 @@ test('si otra persona gana la hora, explica el motivo y la muestra ocupada', asy
   await usuario.click(screen.getByRole('button', { name: 'Agendar cita' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Esa hora ya está ocupada');
+  await usuario.click(screen.getByRole('button', { name: 'Elegir otra hora' }));
   await waitFor(() => expect(screen.getByRole('button', { name: /8:20 a. m.\s*Ocupada/ })).toBeDisabled());
 });
 
 test('sin sesión no se llega a la agenda del médico', () => {
-  simularApi({});
+  simularApi(PUBLICAS);
   abrir('/medico');
-  expect(screen.getByRole('heading', { name: 'Ingreso para médicos' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Agende su cita médica' })).toBeInTheDocument();
 });
 
 test('un token rechazado cierra la sesión y avisa', async () => {
@@ -121,7 +122,7 @@ test('un token rechazado cierra la sesión y avisa', async () => {
     'agenda.sesion',
     JSON.stringify({ token: 't', expiraEn: new Date(Date.now() + 60_000).toISOString(), medico: MEDICO }),
   );
-  simularApi({ 'GET /api/agenda': { estado: 401, cuerpo: {} } });
+  simularApi({ ...PUBLICAS, 'GET /api/agenda': { estado: 401, cuerpo: {} } });
   abrir('/medico');
 
   expect(await screen.findByText('Su sesión venció. Ingrese de nuevo.')).toBeInTheDocument();
@@ -152,10 +153,21 @@ test('el médico ve los datos del paciente y cancela una cita tras confirmar', a
   for (const dato of ['34 años', 'Femenino', 'EPS De Prueba', '10200300', '3000000000', 'paciente@citas.test', 'Control de prueba']) {
     expect(ficha).toHaveTextContent(dato);
   }
-  await usuario.click(screen.getByRole('button', { name: 'Cerrar' }));
-  await usuario.click(screen.getByRole('button', { name: 'Cancelar la cita de Paciente De Prueba' }));
-  await usuario.click(screen.getByRole('button', { name: 'Cancelar la cita' }));
+  await usuario.click(screen.getByRole('button', { name: 'Cancelar cita' }));
+  await usuario.click(screen.getByRole('button', { name: 'Sí, cancelar' }));
 
   expect(await screen.findByText('Cancelada')).toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('al cambiar de hora se conservan los datos escritos', async () => {
+  simularApi(PUBLICAS);
+  const usuario = abrir('/invitado');
+  await usuario.click(await screen.findByRole('button', { name: /8:20 a. m./ }));
+  await usuario.type(screen.getByLabelText('Nombres'), 'Paciente');
+  await usuario.click(screen.getByRole('button', { name: 'Cerrar ventana' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  await usuario.click(screen.getByRole('button', { name: /8:20 a. m./ }));
+  expect(screen.getByLabelText('Nombres')).toHaveValue('Paciente');
 });

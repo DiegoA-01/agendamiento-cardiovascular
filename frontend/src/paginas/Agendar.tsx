@@ -1,15 +1,15 @@
-import { useState, type FormEvent } from 'react';
-import { api, ErrorApi } from '../api/cliente';
-import type { Cita, Horario } from '../api/tipos';
+import { useState } from 'react';
+import { api } from '../api/cliente';
+import type { Horario } from '../api/tipos';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../componentes/Boton';
 import { Carga } from '../componentes/Carga';
-import { FichaCita } from '../componentes/FichaCita';
-import { aPaciente, FORMULARIO_VACIO, FormularioPaciente } from '../componentes/FormularioPaciente';
+import { FORMULARIO_VACIO } from '../componentes/FormularioPaciente';
 import { ListaMedicos } from '../componentes/ListaMedicos';
 import { RejillaCupos } from '../componentes/RejillaCupos';
 import { SelectorSemana } from '../componentes/SelectorSemana';
-import { ahoraEnBogota, diaDeSemana, fechaLarga, hora, hoyEnBogota, mayusculaInicial, sumarDias } from '../utilidades/fechas';
+import { VentanaAgendar } from '../componentes/VentanaAgendar';
+import { ahoraEnBogota, diaDeSemana, fechaLarga, hoyEnBogota, mayusculaInicial, sumarDias } from '../utilidades/fechas';
 import { useRecurso } from '../utilidades/useRecurso';
 
 const REFRESCAR_CUPOS_MS = 30_000;
@@ -24,10 +24,8 @@ export function Agendar() {
   const [medicoElegido, setMedicoElegido] = useState<number>();
   const [fechaElegida, setFechaElegida] = useState<string>();
   const [inicio, setInicio] = useState<string>();
+  // Aquí y no en la ventana: si la persona cambia de hora, no vuelve a escribir sus datos.
   const [datos, setDatos] = useState(FORMULARIO_VACIO);
-  const [error, setError] = useState<ErrorApi>();
-  const [enviando, setEnviando] = useState(false);
-  const [cita, setCita] = useState<Cita>();
 
   const medicos = useRecurso('medicos', api.medicos);
   const medicoId = medicoElegido ?? medicos.datos?.[0]?.id;
@@ -40,9 +38,8 @@ export function Agendar() {
     REFRESCAR_CUPOS_MS,
   );
 
-  const libres = cupos.datos?.filter((cupo) => cupo.estado === 'DISPONIBLE').length ?? 0;
-  // Si alguien tomó la hora mientras se llenaban los datos, deja de estar elegida.
-  const horaElegida = cupos.datos?.find((cupo) => cupo.inicio === inicio && cupo.estado === 'DISPONIBLE')?.inicio;
+  const libres = cupos.datos?.filter((cupo) => cupo.estado === 'DISPONIBLE') ?? [];
+  const fallo = [medicos, horarios, cupos].find(({ error, datos: previos }) => error && !previos);
 
   function bloqueo(dia: string) {
     if (dia < hoy) return 'ya pasó';
@@ -53,95 +50,63 @@ export function Agendar() {
   function elegirMedico(id: number) {
     setMedicoElegido(id);
     setFechaElegida(undefined);
-    setInicio(undefined);
-    setError(undefined);
-  }
-
-  function elegirFecha(dia: string) {
-    setFechaElegida(dia);
-    setInicio(undefined);
-    setError(undefined);
-  }
-
-  async function enviar(evento: FormEvent) {
-    evento.preventDefault();
-    if (!medicoId || !horaElegida) return;
-    setEnviando(true);
-    setError(undefined);
-    try {
-      setCita(
-        await api.programar({ medicoId, inicio: horaElegida, paciente: aPaciente(datos), motivo: datos.motivo }),
-      );
-      setDatos(FORMULARIO_VACIO);
-      setInicio(undefined);
-    } catch (causa) {
-      setError(causa as ErrorApi);
-    } finally {
-      setEnviando(false);
-      void cupos.recargar();
-    }
-  }
-
-  if (cita) return <Confirmacion cita={cita} alAgendarOtra={() => setCita(undefined)} />;
-
-  if (medicos.error && !medicos.datos) {
-    return (
-      <>
-        <h1>Agendar cita</h1>
-        <Aviso tipo="error" accion={<Boton variante="secundario" onClick={medicos.recargar}>Reintentar</Boton>}>
-          {medicos.error.message}
-        </Aviso>
-      </>
-    );
   }
 
   return (
     <>
-      <h1>Agendar cita</h1>
-      <div className="agendar">
-        <section className="panel">
-          <h2>Médico</h2>
-          {medicos.datos ? (
-            <ListaMedicos medicos={medicos.datos} elegido={medicoId} alElegir={elegirMedico} />
-          ) : (
-            <Carga filas={4} />
-          )}
-        </section>
+      <div className="titulo">
+        <div>
+          <h1>Agendar cita</h1>
+          <p>Elija una hora disponible para escribir los datos del paciente.</p>
+        </div>
+      </div>
 
-        <section className="panel" aria-label="Día y hora">
-          <h2>Día y hora</h2>
-          <SelectorSemana fecha={fecha} hoy={hoy} alCambiar={elegirFecha} bloqueo={bloqueo} />
-          <p className="cupos-resumen" aria-live="polite">
-            <strong>{mayusculaInicial(fechaLarga(fecha))}</strong>
-            {cupos.datos && <span>{libres === 1 ? '1 hora disponible' : `${libres} horas disponibles`}</span>}
-          </p>
+      <section aria-label="Médico">
+        {medicos.datos ? (
+          <ListaMedicos medicos={medicos.datos} elegido={medicoId} alElegir={elegirMedico} />
+        ) : (
+          !medicos.error && <Carga filas={4} clase="medico" />
+        )}
+      </section>
+
+      {fallo && (
+        <Aviso
+          tipo="error"
+          accion={
+            <Boton variante="secundario" onClick={fallo.recargar}>
+              Reintentar
+            </Boton>
+          }
+        >
+          {fallo.error?.message}
+        </Aviso>
+      )}
+
+      {medicos.datos && (
+        <section className="hoja" aria-label="Día y hora">
+          <SelectorSemana fecha={fecha} hoy={hoy} alCambiar={setFechaElegida} bloqueo={bloqueo} />
+          <div className="cupos-resumen">
+            <h2>{mayusculaInicial(fechaLarga(fecha))}</h2>
+            <p aria-live="polite">
+              {cupos.datos && (libres.length === 1 ? '1 hora disponible' : `${libres.length} horas disponibles`)}
+            </p>
+          </div>
           {cupos.datos ? (
-            <RejillaCupos cupos={cupos.datos} elegido={horaElegida} alElegir={setInicio} />
-          ) : cupos.error || horarios.error ? (
-            <Aviso
-              tipo="error"
-              accion={
-                <Boton variante="secundario" onClick={horarios.error ? horarios.recargar : cupos.recargar}>
-                  Reintentar
-                </Boton>
-              }
-            >
-              {(cupos.error ?? horarios.error)?.message}
-            </Aviso>
+            <RejillaCupos cupos={cupos.datos} alElegir={setInicio} />
           ) : (
-            <Carga filas={12} clase="cupo" />
+            !fallo && <Carga filas={12} clase="cupo" />
           )}
           {cupos.datos?.some((cupo) => cupo.estado === 'SIN_ANTICIPACION' && cupo.inicio > ahoraEnBogota()) && (
             <p className="campo-ayuda">Las citas se agendan con al menos 2 horas de anticipación.</p>
           )}
-          {cupos.datos && libres === 0 && horarios.datos && (
+          {cupos.datos && libres.length === 0 && horarios.datos && (
             <Aviso
               accion={
                 <Boton
                   variante="secundario"
-                  onClick={() => elegirFecha(siguienteDiaDeAtencion(sumarDias(fecha, 1), horarios.datos!))}
+                  onClick={() => setFechaElegida(siguienteDiaDeAtencion(sumarDias(fecha, 1), horarios.datos!))}
                 >
-                  Ver el siguiente día
+                  Ver siguiente día
                 </Boton>
               }
             >
@@ -149,44 +114,20 @@ export function Agendar() {
             </Aviso>
           )}
         </section>
+      )}
 
-        <section className="panel">
-          <h2>Paciente</h2>
-          <form onSubmit={enviar} noValidate>
-            <FormularioPaciente datos={datos} alCambiar={setDatos} errores={error?.errores} />
-            <div className="resumen">
-              {horaElegida && medico ? (
-                <p>
-                  <strong>{hora(horaElegida)}</strong>
-                  {mayusculaInicial(fechaLarga(horaElegida))}, con {medico.nombre}. Dura {medico.duracionMinutos}{' '}
-                  minutos.
-                </p>
-              ) : (
-                <p>Elija una hora disponible para agendar.</p>
-              )}
-            </div>
-            {error && <Aviso tipo="error">{error.message}</Aviso>}
-            <Boton type="submit" disabled={!horaElegida} ocupado={enviando}>
-              {enviando ? 'Agendando…' : 'Agendar cita'}
-            </Boton>
-          </form>
-        </section>
-      </div>
+      {inicio && medico && (
+        <VentanaAgendar
+          medico={medico}
+          inicio={inicio}
+          disponible={libres.some((cupo) => cupo.inicio === inicio)}
+          datos={datos}
+          alCambiarDatos={setDatos}
+          alTerminar={cupos.recargar}
+          alAgendar={() => setDatos(FORMULARIO_VACIO)}
+          alCerrar={() => setInicio(undefined)}
+        />
+      )}
     </>
-  );
-}
-
-function Confirmacion({ cita, alAgendarOtra }: { cita: Cita; alAgendarOtra: () => void }) {
-  return (
-    <div className="angosta">
-      <h1>Cita agendada</h1>
-      <Aviso tipo="exito">Guarde el código. Lo necesita, junto con el documento, para consultar o cancelar la cita.</Aviso>
-      <section className="panel">
-        <FichaCita cita={cita} />
-      </section>
-      <Boton variante="secundario" onClick={alAgendarOtra}>
-        Agendar otra cita
-      </Boton>
-    </div>
   );
 }

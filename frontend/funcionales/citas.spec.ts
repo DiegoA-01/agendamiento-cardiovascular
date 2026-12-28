@@ -47,8 +47,10 @@ async function agendar(pagina: Page): Promise<{ hora: string; codigo: string }> 
   const hora = await elegirPrimeraLibre(pagina);
   await llenarPaciente(pagina);
   await pagina.getByRole('button', { name: 'Agendar cita' }).click();
-  await expect(pagina.getByRole('heading', { name: 'Cita agendada' })).toBeVisible();
-  return { hora, codigo: await pagina.locator('.codigo').innerText() };
+  await expect(pagina.getByRole('dialog', { name: 'Cita agendada' })).toBeVisible();
+  const codigo = await pagina.locator('.codigo').innerText();
+  await pagina.getByRole('button', { name: 'Listo' }).click();
+  return { hora, codigo };
 }
 
 async function cancelarComoInvitado(pagina: Page, codigo: string) {
@@ -56,8 +58,8 @@ async function cancelarComoInvitado(pagina: Page, codigo: string) {
   await pagina.getByLabel('Documento del paciente').fill(DOCUMENTO);
   await pagina.getByLabel('Código de la cita').fill(codigo);
   await pagina.getByRole('button', { name: 'Buscar cita' }).click();
-  await pagina.getByRole('button', { name: 'Cancelar esta cita' }).click();
-  await pagina.getByRole('dialog').getByRole('button', { name: 'Cancelar la cita' }).click();
+  await pagina.getByRole('button', { name: 'Cancelar cita' }).click();
+  await pagina.getByRole('button', { name: 'Sí, cancelar' }).click();
   await expect(pagina.getByText('La cita está cancelada')).toBeVisible();
 }
 
@@ -86,6 +88,7 @@ test('si dos personas eligen la misma hora, solo la primera la obtiene', async (
   await otra.getByRole('button', { name: 'Agendar cita' }).click();
 
   await expect(otra.getByRole('alert')).toHaveText('Esa hora ya está ocupada. Elija otra.');
+  await otra.getByRole('button', { name: 'Elegir otra hora' }).click();
   await expect(horas(otra).filter({ hasText: hora })).toBeDisabled();
   await cancelarComoInvitado(page, codigo);
 });
@@ -107,6 +110,7 @@ test('el médico ingresa, ve la cita en su agenda y la cancela', async ({ page }
   const { hora } = await agendar(page);
 
   await page.goto('/');
+  await page.getByRole('button', { name: 'Soy médico' }).click();
   await page.getByLabel('Correo').fill(CORREO);
   await page.getByLabel('Contraseña').fill('no-es-la-clave');
   await page.getByRole('button', { name: 'Ingresar' }).click();
@@ -122,12 +126,11 @@ test('el médico ingresa, ve la cita en su agenda y la cancela', async ({ page }
   await expect(fila).toContainText('Paciente De Prueba');
   await fila.getByRole('button', { name: /^Ver los datos de/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Control de prueba');
-  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
-  await fila.getByRole('button', { name: /^Cancelar la cita de/ }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar la cita' }).click();
+  await page.getByRole('button', { name: 'Cancelar cita' }).click();
+  await page.getByRole('button', { name: 'Sí, cancelar' }).click();
   await expect(fila).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await page.goto('/medico');
-  await expect(page.getByRole('heading', { name: 'Ingreso para médicos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agende su cita médica' })).toBeVisible();
 });

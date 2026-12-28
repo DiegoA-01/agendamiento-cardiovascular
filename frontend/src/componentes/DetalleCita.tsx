@@ -6,22 +6,34 @@ import { Dialogo } from './Dialogo';
 
 const SIN_DATO = '—';
 
+type Props = {
+  cita: CitaAgenda;
+  alCerrar: () => void;
+  /** Ausente si la cita ya no se puede cancelar. */
+  alCancelar?: () => void;
+};
+
 /** Todos los datos de quien pidió la cita. Solo los ve su médico. */
-export function DetalleCita({ cita, alCerrar }: { cita: CitaAgenda; alCerrar: () => void }) {
+export function DetalleCita({ cita, alCerrar, alCancelar }: Props) {
   const { paciente } = cita;
   return (
     <Dialogo
       titulo={nombreCompleto(paciente)}
+      detalle={`${mayusculaInicial(fechaLarga(cita.inicio))}, ${hora(cita.inicio)}`}
       alCerrar={alCerrar}
       acciones={
-        <Boton variante="secundario" onClick={alCerrar}>
-          Cerrar
-        </Boton>
+        <>
+          {alCancelar && (
+            <Boton variante="peligro" onClick={alCancelar}>
+              Cancelar cita
+            </Boton>
+          )}
+          <Boton variante="secundario" onClick={alCerrar}>
+            Cerrar
+          </Boton>
+        </>
       }
     >
-      <p>
-        {mayusculaInicial(fechaLarga(cita.inicio))}, {hora(cita.inicio)}
-      </p>
       <dl className="datos">
         <dt>Motivo</dt>
         <dd>{cita.motivo ?? SIN_DATO}</dd>
