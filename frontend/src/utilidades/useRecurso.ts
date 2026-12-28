@@ -4,8 +4,14 @@ import { ErrorApi } from '../api/cliente';
 type Estado<T> = { clave: string; datos?: T; error?: ErrorApi };
 
 /**
- * Carga datos y los vuelve a pedir cuando cambia la clave.
- * Con clave nula no pide nada. Una respuesta que llega tarde se descarta.
+ * Carga datos de la API y los mantiene al día.
+ *
+ * @param clave identifica lo que se pide; al cambiar, se carga de nuevo. Con `null` no pide nada.
+ * @param cargar función que trae los datos
+ * @param refrescarCadaMs si se indica, los vuelve a pedir cada cierto tiempo. Así las horas que otros
+ * agendan aparecen ocupadas sin recargar la página.
+ *
+ * Si una respuesta vieja llega después de una nueva, se descarta. Si falla un refresco, conserva los datos previos.
  */
 export function useRecurso<T>(clave: string | null, cargar: () => Promise<T>, refrescarCadaMs?: number) {
   const [estado, setEstado] = useState<Estado<T>>();

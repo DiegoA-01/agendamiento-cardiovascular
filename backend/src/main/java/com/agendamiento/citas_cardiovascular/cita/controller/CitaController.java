@@ -19,7 +19,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Operaciones del invitado. Documento y código van en el cuerpo para no quedar en la dirección. */
+/**
+ * Rutas públicas que usa el invitado: ver horas, agendar, consultar y cancelar.
+ *
+ * <p>El documento y el código viajan en el cuerpo de un POST y nunca en la dirección, para que no queden en
+ * registros ni en el historial del navegador.
+ */
 @RestController
 @RequiredArgsConstructor
 public class CitaController {

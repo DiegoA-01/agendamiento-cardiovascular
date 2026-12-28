@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Lista pública de médicos. No expone el correo ni la clave. */
 @RestController
 @RequestMapping("/api/medicos")
 @RequiredArgsConstructor

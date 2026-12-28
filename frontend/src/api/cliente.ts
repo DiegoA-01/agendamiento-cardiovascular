@@ -9,6 +9,11 @@ import type {
   Sesion,
 } from './tipos';
 
+/**
+ * Error de la API ya listo para mostrar.
+ * `message` es el texto para la persona, `codigo` identifica la regla y `errores` trae un mensaje por campo.
+ * El estado 0 significa que no hubo conexión.
+ */
 export class ErrorApi extends Error {
   constructor(
     readonly estado: number,
@@ -24,6 +29,7 @@ const SIN_CONEXION = 'No pudimos conectar con la agenda. Revise su conexión e i
 
 type Opciones = { cuerpo?: unknown; token?: string; metodo?: 'GET' | 'POST' };
 
+/** Única función que llama a la red. Convierte cualquier falla en un `ErrorApi`. */
 async function pedir<T>(ruta: string, { cuerpo, token, metodo = 'GET' }: Opciones = {}): Promise<T> {
   const cabeceras: Record<string, string> = {};
   if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json';
@@ -52,6 +58,7 @@ async function pedir<T>(ruta: string, { cuerpo, token, metodo = 'GET' }: Opcione
   return respuesta.json();
 }
 
+/** Operaciones del backend. Las pantallas usan esto y nunca `fetch` directamente. */
 export const api = {
   medicos: () => pedir<Medico[]>('/medicos'),
   horarios: (medicoId: number) => pedir<Horario[]>(`/medicos/${medicoId}/horarios`),

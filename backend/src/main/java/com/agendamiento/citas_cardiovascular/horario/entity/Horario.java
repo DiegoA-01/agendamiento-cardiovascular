@@ -15,7 +15,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Turno de un médico en un día de la semana. */
+/** Turno de un médico en un día de la semana. Corresponde a la tabla {@code horario}. */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

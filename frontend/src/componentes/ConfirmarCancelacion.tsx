@@ -7,6 +7,7 @@ import { Dialogo } from './Dialogo';
 
 type Props = { inicio: string; detalle: string; cancelar: () => Promise<void>; alCerrar: () => void };
 
+/** Pide confirmar antes de cancelar. La usan el invitado y el médico, cada uno con su propia función `cancelar`. */
 export function ConfirmarCancelacion({ inicio, detalle, cancelar, alCerrar }: Props) {
   const [error, setError] = useState<ErrorApi>();
   const [enviando, setEnviando] = useState(false);

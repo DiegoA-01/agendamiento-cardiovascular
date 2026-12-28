@@ -28,14 +28,23 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Reglas para agendar, consultar y cancelar citas.
+ *
+ * <p>Aquí se decide si una cita se acepta. Los controladores solo traducen HTTP, así que toda regla nueva
+ * sobre citas debe entrar en esta clase. Los códigos RN-xx están en {@code docs/requerimientos.md}.
+ */
 @Service
 @RequiredArgsConstructor
 public class CitaService {
 
-    /** RN-01. */
+    /** Tiempo mínimo entre el momento de agendar y el inicio de la cita (RN-01). */
     public static final Duration ANTICIPACION_MINIMA = Duration.ofHours(2);
 
+    /** Evita que una sola consulta traiga toda la historia de un médico. */
     private static final int MAXIMO_DIAS_AGENDA = 31;
+
+    /** Nombre de la restricción de PostgreSQL que impide dos citas cruzadas. Ver {@code V1__esquema.sql}. */
     private static final String RESTRICCION_CRUCE = "cita_sin_cruce";
 
     private final CitaRepository repositorio;
@@ -44,6 +53,16 @@ public class CitaService {
     private final GeneradorCodigo generadorCodigo;
     private final Clock reloj;
 
+    /**
+     * Agenda una cita si cumple todas las reglas.
+     *
+     * <p>Valida en este orden: anticipación, horario del médico y cruce con otras citas. La hora final la calcula
+     * el sistema según la especialidad, por eso no se recibe en la solicitud.
+     *
+     * @param solicitud médico, hora de inicio, datos del paciente y motivo
+     * @return la cita creada, con el código que el paciente necesita para consultarla o cancelarla
+     * @throws ReglaNegocioException si alguna regla no se cumple, con el motivo explicado para la persona
+     */
     @Transactional
     public CitaResponse programar(ProgramarCitaRequest solicitud) {
         Medico medico = medicoService.obtener(solicitud.medicoId());
@@ -62,12 +81,19 @@ public class CitaService {
         return CitaResponse.de(guardar(cita), medico);
     }
 
+    /**
+     * Busca la cita de un invitado. Exige documento y código: el documento solo no basta, porque
+     * cualquiera podría conocerlo.
+     *
+     * @throws ReglaNegocioException si no coinciden, sin revelar cuál de los dos falló
+     */
     @Transactional(readOnly = true)
     public CitaResponse consultar(IdentificarCitaRequest solicitud) {
         Cita cita = identificar(solicitud);
         return CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId()));
     }
 
+    /** Cancela la cita del invitado y deja libre la hora. Se identifica igual que en {@link #consultar}. */
     @Transactional
     public CitaResponse cancelarComoInvitado(IdentificarCitaRequest solicitud) {
         Cita cita = identificar(solicitud);
@@ -75,6 +101,13 @@ public class CitaService {
         return CitaResponse.de(cita, medicoService.obtener(cita.getMedicoId()));
     }
 
+    /**
+     * Cancela una cita de la agenda del médico.
+     *
+     * @param medicoId médico que inició sesión, tomado de su token
+     * @param citaId cita que quiere cancelar
+     * @throws ReglaNegocioException si la cita no existe o es de otro médico; ambos casos responden igual
+     */
     @Transactional
     public Cita cancelarComoMedico(Long medicoId, Long citaId) {
         Cita cita = repositorio.findByIdAndMedicoId(citaId, medicoId).orElseThrow(() -> new ReglaNegocioException(
@@ -83,7 +116,11 @@ public class CitaService {
         return cita;
     }
 
-    /** Citas del médico entre dos fechas, ambas incluidas. */
+    /**
+     * Citas de un médico entre dos fechas, ambas incluidas, también las canceladas.
+     *
+     * @throws ReglaNegocioException si el rango está invertido o pasa de 31 días
+     */
     @Transactional(readOnly = true)
     public List<Cita> agenda(Long medicoId, LocalDate desde, LocalDate hasta) {
         long dias = ChronoUnit.DAYS.between(desde, hasta) + 1;
@@ -95,6 +132,7 @@ public class CitaService {
                 medicoId, desde.atStartOfDay(), hasta.plusDays(1).atStartOfDay());
     }
 
+    /** RN-01. Exactamente dos horas se acepta. Una hora pasada tiene su propio mensaje. */
     private void exigirAnticipacion(LocalDateTime inicio, LocalDateTime ahora) {
         if (inicio.isBefore(ahora)) {
             throw rechazo("FECHA_PASADA", "Esa hora ya pasó. Elija una más adelante.");
@@ -105,6 +143,7 @@ public class CitaService {
         }
     }
 
+    /** RN-05. El médico debe atender ese día y la cita debe caber completa en su turno. */
     private void exigirHorario(Medico medico, LocalDateTime inicio, LocalDateTime fin) {
         Horario horario = horarioService.buscar(medico.getId(), inicio.toLocalDate())
                 .orElseThrow(() -> rechazo("MEDICO_NO_ATIENDE", medico.getNombre() + " no atiende ese día."));
@@ -115,7 +154,12 @@ public class CitaService {
         }
     }
 
-    /** Si otra persona tomó el cupo entre la consulta y el guardado, lo detiene la base de datos. */
+    /**
+     * Guarda la cita y traduce el rechazo de la base de datos.
+     *
+     * <p>Dos personas pueden pasar la revisión de cruces al mismo tiempo. En ese caso PostgreSQL deja guardar
+     * solo una, y a la otra se le informa que la hora ya está ocupada.
+     */
     private Cita guardar(Cita cita) {
         try {
             return repositorio.saveAndFlush(cita);
@@ -130,6 +174,7 @@ public class CitaService {
         }
     }
 
+    /** Acepta el documento y el código escritos con puntos, guiones o minúsculas. */
     private Cita identificar(IdentificarCitaRequest solicitud) {
         return repositorio
                 .findByCodigoAndPacienteDocumento(compactar(solicitud.codigo()), compactar(solicitud.documento()))
@@ -137,6 +182,7 @@ public class CitaService {
                         "No encontramos una cita con ese documento y ese código."));
     }
 
+    /** Deja los datos en un formato único, para poder buscarlos y compararlos después. */
     private static Paciente normalizar(PacienteRequest paciente) {
         return new Paciente(
                 compactar(paciente.documento()),

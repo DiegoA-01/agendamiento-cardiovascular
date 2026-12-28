@@ -5,7 +5,12 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
-/** Datos del paciente tal como se dieron al agendar. */
+/**
+ * Datos del paciente tal como se dieron al agendar.
+ *
+ * <p>Van dentro de la cita y no en una tabla propia: así un invitado no puede ver ni cambiar los datos de otra
+ * persona con solo escribir su documento.
+ */
 @Embeddable
 public record Paciente(
         @Column(name = "paciente_documento") String documento,

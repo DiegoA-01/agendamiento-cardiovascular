@@ -14,6 +14,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+/**
+ * Convierte las excepciones en respuestas de error con un mismo formato (RFC 9457).
+ *
+ * <p>Cada respuesta trae {@code codigo} y {@code detail}. Si fallan los datos del formulario, también trae
+ * {@code errores}, con un mensaje por campo.
+ */
 @RestControllerAdvice
 public class ManejadorErrores extends ResponseEntityExceptionHandler {
 

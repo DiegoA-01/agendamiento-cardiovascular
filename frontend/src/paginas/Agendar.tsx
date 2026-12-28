@@ -14,11 +14,18 @@ import { useRecurso } from '../utilidades/useRecurso';
 
 const REFRESCAR_CUPOS_MS = 30_000;
 
+/** Primer día en que el médico atiende, contando desde la fecha dada. */
 function siguienteDiaDeAtencion(desde: string, horarios: Horario[]): string {
   const dias = Array.from({ length: 7 }, (_, i) => sumarDias(desde, i));
   return dias.find((dia) => horarios.some((turno) => turno.dia === diaDeSemana(dia))) ?? desde;
 }
 
+/**
+ * Panel del invitado: médico, día y hora. Al elegir una hora se abre `VentanaAgendar`.
+ *
+ * Lo que se deduce no se guarda: el médico y la fecha iniciales salen de los datos cargados, y el estado solo
+ * recuerda lo que la persona eligió. Las horas se refrescan cada 30 segundos.
+ */
 export function Agendar() {
   const hoy = hoyEnBogota();
   const [medicoElegido, setMedicoElegido] = useState<number>();
@@ -41,6 +48,7 @@ export function Agendar() {
   const libres = cupos.datos?.filter((cupo) => cupo.estado === 'DISPONIBLE') ?? [];
   const fallo = [medicos, horarios, cupos].find(({ error, datos: previos }) => error && !previos);
 
+  /** Motivo por el que un día no se puede elegir, o `undefined` si se puede. */
   function bloqueo(dia: string) {
     if (dia < hoy) return 'ya pasó';
     if (horarios.datos && !horarios.datos.some((turno) => turno.dia === diaDeSemana(dia))) return 'no atiende';

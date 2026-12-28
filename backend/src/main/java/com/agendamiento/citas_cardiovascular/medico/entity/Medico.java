@@ -11,6 +11,11 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * Médico que atiende en Consulta Externa. Corresponde a la tabla {@code medico}.
+ *
+ * <p>Su correo es único sin distinguir mayúsculas (RN-10). La clave se guarda siempre como hash BCrypt.
+ */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

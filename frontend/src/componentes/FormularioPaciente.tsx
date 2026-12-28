@@ -23,6 +23,7 @@ const EPS = [
   'Cajacopi', 'Emssanar', 'Particular',
 ];
 
+/** Convierte lo escrito al formato de la API. Lo vacío va como `null`, para que la API pida el dato. */
 export function aPaciente(datos: DatosFormulario): Paciente {
   return {
     documento: datos.documento,
@@ -43,6 +44,7 @@ type Props = {
   errores?: Record<string, string>;
 };
 
+/** Campos del paciente. No guarda nada: recibe los datos y avisa cada cambio a quien lo usa. */
 export function FormularioPaciente({ datos, alCambiar, errores = {} }: Props) {
   function campo(nombre: keyof DatosFormulario) {
     return {

@@ -3,7 +3,11 @@ package com.agendamiento.citas_cardiovascular.compartido.error;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
-/** Rechazo esperado: lleva un código estable para el programa y un mensaje para la persona. */
+/**
+ * Rechazo esperado de una regla, no una falla del programa.
+ *
+ * <p>Lleva un código estable para que lo use la interfaz y un mensaje para mostrar a la persona (RN-06).
+ */
 @Getter
 public class ReglaNegocioException extends RuntimeException {
 
