@@ -3,9 +3,9 @@
 ## Glosario
 
 - **Cita:** reserva de un rato del médico para un paciente. Estados: `PROGRAMADA`, `CANCELADA`, `NO_ASISTIO`, `LLEGO_TARDE`.
-  Solo la programada ocupa la hora.
+  Solo la cancelada libera la hora.
 - **Cupo:** bloque del horario. Estados: `DISPONIBLE`, `OCUPADO`, `SIN_ANTICIPACION`.
-- **Novedad:** motivo por el que una cita no se atendió. Libera la hora.
+- **Novedad:** motivo por el que una cita no se atendió: no asistió o llegó tarde.
 - **Invitado:** quien agenda sin iniciar sesión, sea el paciente o la auxiliar.
 
 ## Decisiones técnicas

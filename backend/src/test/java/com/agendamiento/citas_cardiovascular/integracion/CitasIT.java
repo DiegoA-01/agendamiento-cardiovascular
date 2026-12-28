@@ -180,29 +180,41 @@ class CitasIT {
     }
 
     @Test
-    void siElPacienteNoLlegaElMedicoAdelantaOtraCitaYAtiendeANuevo() throws Exception {
+    void siElPacienteNoLlegaElMedicoLoAnotaYLaHoraSigueOcupada() throws Exception {
         agendar(LUNES.atTime(8, 0));
-        agendar(LUNES.atTime(8, 30));
         reloj.ponerEn(LUNES.atTime(8, 10));
         String token = ingresar(DOCTOR);
-        List<Integer> ids = JsonPath.read(cuerpo(agenda(token)), "$[*].id");
-
-        comoMedico(token, "/api/agenda/citas/" + ids.get(1) + "/adelanto", "{\"inicio\": \"2026-03-30T08:00:00\"}")
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("HORA_OCUPADA"));
+        Integer id = JsonPath.read(cuerpo(agenda(token)), "$[0].id");
         String novedad = "{\"novedad\": \"NO_ASISTIO\", \"observacion\": \"No se presentó\"}";
-        comoMedico(ingresar(OTRA_DOCTORA), "/api/agenda/citas/" + ids.get(0) + "/observacion", novedad)
+
+        comoMedico(ingresar(OTRA_DOCTORA), "/api/agenda/citas/" + id + "/observacion", novedad)
                 .andExpect(status().isNotFound());
-        comoMedico(token, "/api/agenda/citas/" + ids.get(0) + "/observacion", novedad)
+        comoMedico(token, "/api/agenda/citas/" + id + "/observacion", novedad)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("NO_ASISTIO"))
                 .andExpect(jsonPath("$.observacion").value("No se presentó"));
 
-        comoMedico(token, "/api/agenda/citas/" + ids.get(1) + "/adelanto", "{\"inicio\": \"2026-03-30T08:00:00\"}")
+        disponibilidad().andExpect(jsonPath("$[0].estado").value("OCUPADO"));
+        comoMedico(token, "/api/agenda/citas", nuevaCita("08:30")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("ANTICIPACION_INSUFICIENTE"));
+    }
+
+    @Test
+    void elMedicoAprovechaUnaHoraCanceladaConDosHorasDeAnticipacion() throws Exception {
+        for (int hora = 8; hora <= 10; hora++) {
+            agendar(LUNES.atTime(hora, 0));
+        }
+        String token = ingresar(DOCTOR);
+        List<Integer> ids = JsonPath.read(cuerpo(agenda(token)), "$[*].id");
+        String alasOcho = "{\"inicio\": \"2026-03-30T08:00:00\"}";
+
+        comoMedico(token, "/api/agenda/citas/" + ids.get(1) + "/adelanto", alasOcho)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("HORA_OCUPADA"));
+        cancelar(token, ids.get(0)).andExpect(status().isOk());
+        comoMedico(token, "/api/agenda/citas/" + ids.get(1) + "/adelanto", alasOcho)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.fin").value("2026-03-30T08:30:00"));
-        String otroPaciente = """
-                {"inicio": "2026-03-30T08:30:00", "motivo": "Control de prueba", "paciente": %s}""".formatted(PACIENTE);
-        comoMedico(token, "/api/agenda/citas", otroPaciente).andExpect(status().isCreated());
-        comoMedico(token, "/api/agenda/citas", otroPaciente).andExpect(status().isConflict());
+        comoMedico(token, "/api/agenda/citas", nuevaCita("09:00")).andExpect(status().isCreated());
+        comoMedico(token, "/api/agenda/citas", nuevaCita("09:00")).andExpect(status().isConflict());
     }
 
     @Test
@@ -272,6 +284,11 @@ class CitasIT {
 
     private ResultActions cancelar(String token, Integer id) throws Exception {
         return mvc.perform(post("/api/agenda/citas/{id}/cancelacion", id).header("Authorization", "Bearer " + token));
+    }
+
+    private static String nuevaCita(String hora) {
+        return """
+                {"inicio": "2026-03-30T%s:00", "motivo": "Control de prueba", "paciente": %s}""".formatted(hora, PACIENTE);
     }
 
     private ResultActions comoMedico(String token, String ruta, String json) throws Exception {

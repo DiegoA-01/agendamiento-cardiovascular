@@ -193,40 +193,67 @@ test('el invitado consulta y cancela con su documento y su teléfono', async () 
   expect(pedir.mock.calls.at(-1)?.[1]?.body).toBe('{"documento":"10200300","telefono":"3000000000"}');
 });
 
-test('si el paciente no llega, el médico lo anota y adelanta otra cita', async () => {
-  sessionStorage.setItem(
-    'agenda.sesion',
-    JSON.stringify({ token: 't', expiraEn: new Date(Date.now() + 60_000).toISOString(), medico: MEDICO }),
-  );
+describe('panel del médico a las 6:00 a. m.', () => {
   const base = { paciente: PACIENTE, motivo: 'Control', observacion: null as string | null, estado: 'PROGRAMADA' };
-  const ausente = { ...base, id: 1, inicio: `${HOY}T00:00:00`, fin: `${HOY}T23:59:58` };
-  const posterior = {
-    ...base, id: 2, inicio: `${HOY}T23:59:59`, fin: `${HOY}T23:59:59`,
-    paciente: { ...PACIENTE, nombres: 'Otra', apellidos: 'Persona' },
-  };
-  const pedir = simularApi({
-    'GET /api/agenda': () => ({ cuerpo: [ausente, posterior] }),
-    'POST /api/agenda/citas/1/observacion': () => {
-      Object.assign(ausente, { estado: 'NO_ASISTIO', observacion: 'No contestó' });
-      return { cuerpo: ausente };
-    },
-    'POST /api/agenda/citas/2/adelanto': () => ({ cuerpo: Object.assign(posterior, { inicio: ausente.inicio }) }),
+  const cita = (id: number, horas: string, otros = {}) => ({
+    ...base, id, inicio: `${HOY}T${horas}:00:00`, fin: `${HOY}T${horas}:20:00`, ...otros,
   });
-  const usuario = abrir('/medico');
-  await usuario.click(await screen.findByRole('button', { name: 'Ver los datos de Paciente De Prueba' }));
-  await usuario.click(screen.getByRole('button', { name: 'Observación' }));
-  await usuario.selectOptions(screen.getByLabelText('¿Qué pasó con la cita?'), 'No se presentó');
-  await usuario.type(screen.getByLabelText('Observación'), 'No contestó');
-  await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
 
-  await usuario.click(await screen.findByRole('radio', { name: /Otra Persona/ }));
-  await usuario.click(screen.getByRole('button', { name: 'Adelantar cita' }));
+  beforeEach(() => {
+    // Solo se fija la fecha: los temporizadores siguen siendo reales.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${HOY}T06:00:00-05:00`) });
+    sessionStorage.setItem(
+      'agenda.sesion',
+      JSON.stringify({ token: 't', expiraEn: new Date(Date.now() + 60_000).toISOString(), medico: MEDICO }),
+    );
+  });
+  afterEach(() => void vi.useRealTimers());
 
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(screen.getByText('No asistió')).toBeInTheDocument();
-  expect(screen.getByText('Observación: No contestó')).toBeInTheDocument();
-  const enviado = (ruta: string) =>
-    JSON.parse(String(pedir.mock.calls.find(([url]) => url.endsWith(ruta))?.[1]?.body));
-  expect(enviado('/1/observacion')).toEqual({ novedad: 'NO_ASISTIO', observacion: 'No contestó' });
-  expect(enviado('/2/adelanto')).toEqual({ inicio: `${HOY}T00:00:00` });
+  test('si el paciente no llega lo anota, y la hora no se ofrece de nuevo', async () => {
+    const ausente = cita(1, '05');
+    const pedir = simularApi({
+      'GET /api/agenda': () => ({ cuerpo: [ausente] }),
+      'POST /api/agenda/citas/1/observacion': () => {
+        Object.assign(ausente, { estado: 'NO_ASISTIO', observacion: 'No contestó' });
+        return { cuerpo: ausente };
+      },
+    });
+    const usuario = abrir('/medico');
+    await usuario.click(await screen.findByRole('button', { name: /^Ver los datos/ }));
+    await usuario.click(screen.getByRole('button', { name: 'Observación' }));
+    await usuario.selectOptions(screen.getByLabelText('¿Qué pasó con la cita?'), 'No se presentó');
+    await usuario.type(screen.getByLabelText('Observación'), 'No contestó');
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(await screen.findByText('Observación: No contestó')).toBeInTheDocument();
+    expect(screen.getByText('No asistió')).toBeInTheDocument();
+    const envio = pedir.mock.calls.find(([ruta]) => ruta.endsWith('/observacion'));
+    expect(JSON.parse(String(envio?.[1]?.body))).toEqual({ novedad: 'NO_ASISTIO', observacion: 'No contestó' });
+    await usuario.click(screen.getByRole('button', { name: /^Ver los datos/ }));
+    expect(screen.queryByRole('button', { name: 'Usar esta hora' })).not.toBeInTheDocument();
+  });
+
+  test('adelanta una cita a una hora cancelada con 2 horas de anticipación', async () => {
+    const posterior = cita(2, '10', { paciente: { ...PACIENTE, nombres: 'Otra', apellidos: 'Persona' } });
+    const pedir = simularApi({
+      'GET /api/agenda': () => ({ cuerpo: [cita(1, '08', { estado: 'CANCELADA' }), posterior] }),
+      'POST /api/agenda/citas/2/adelanto': () => ({ cuerpo: Object.assign(posterior, { inicio: `${HOY}T08:00:00` }) }),
+    });
+    const usuario = abrir('/medico');
+    await usuario.click(await screen.findByRole('button', { name: 'Ver los datos de Paciente De Prueba' }));
+    await usuario.click(screen.getByRole('button', { name: 'Usar esta hora' }));
+    await usuario.click(screen.getByRole('radio', { name: /Otra Persona/ }));
+    await usuario.click(screen.getByRole('button', { name: 'Adelantar cita' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const envio = pedir.mock.calls.find(([ruta]) => ruta.endsWith('/adelanto'));
+    expect(JSON.parse(String(envio?.[1]?.body))).toEqual({ inicio: `${HOY}T08:00:00` });
+  });
+
+  test('con menos de 2 horas no ofrece la hora cancelada', async () => {
+    simularApi({ 'GET /api/agenda': { cuerpo: [cita(1, '07', { estado: 'CANCELADA' })] } });
+    const usuario = abrir('/medico');
+    await usuario.click(await screen.findByRole('button', { name: /^Ver los datos/ }));
+    expect(screen.queryByRole('button', { name: 'Usar esta hora' })).not.toBeInTheDocument();
+  });
 });

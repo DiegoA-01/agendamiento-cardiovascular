@@ -79,6 +79,6 @@ export const api = {
     pedir<CitaAgenda>(`/agenda/citas/${id}/observacion`, { metodo: 'POST', token, cuerpo: { novedad, observacion } }),
   adelantar: (token: string, id: number, inicio: string) =>
     pedir<CitaAgenda>(`/agenda/citas/${id}/adelanto`, { metodo: 'POST', token, cuerpo: { inicio } }),
-  atender: (token: string, cita: Omit<NuevaCita, 'medicoId'>) =>
+  programarEnAgenda: (token: string, cita: Omit<NuevaCita, 'medicoId'>) =>
     pedir<Cita>('/agenda/citas', { metodo: 'POST', token, cuerpo: cita }),
 };

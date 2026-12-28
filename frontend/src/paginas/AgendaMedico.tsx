@@ -22,6 +22,7 @@ import {
   hoyEnBogota,
   lunesDe,
   mayusculaInicial,
+  primeraHoraAgendable,
   sumarDias,
 } from '../utilidades/fechas';
 import { nombreCompleto, resumenPaciente } from '../utilidades/paciente';
@@ -30,7 +31,7 @@ import { useRecurso } from '../utilidades/useRecurso';
 const REFRESCAR_AGENDA_MS = 60_000;
 
 /** Una sola ventana abierta a la vez, siempre sobre una cita. */
-type Ventana = { tipo: 'detalle' | 'observar' | 'hora-libre' | 'atender' | 'cancelar'; cita: CitaAgenda };
+type Ventana = { tipo: 'detalle' | 'observar' | 'hora-libre' | 'agendar' | 'cancelar'; cita: CitaAgenda };
 
 const contarCitas = (cantidad: number) => `${cantidad} ${cantidad === 1 ? 'cita' : 'citas'}`;
 
@@ -79,7 +80,7 @@ function Agenda({ sesion }: { sesion: Sesion }) {
 
   const programadas = (dia: string) =>
     semana.datos?.filter((cita) => cita.estado === 'PROGRAMADA' && cita.inicio.startsWith(dia)).length ?? 0;
-  // Las que dejaron la hora libre van al final: el médico necesita ver primero a quién atiende.
+  // Las que ya no se atienden van al final: el médico necesita ver primero a quién atiende.
   const delDia = (semana.datos ?? [])
     .filter((cita) => cita.inicio.startsWith(fecha))
     .sort((a, b) => Number(a.estado !== 'PROGRAMADA') - Number(b.estado !== 'PROGRAMADA'));
@@ -87,11 +88,11 @@ function Agenda({ sesion }: { sesion: Sesion }) {
   const ahora = ahoraEnBogota();
   const proxima = delDia.find((cita) => cita.estado === 'PROGRAMADA' && cita.fin > ahora);
 
-  /** La cita dejó su hora libre, no ha terminado y nadie más la tomó. */
+  /** La cita se canceló, nadie más tomó la hora y aún hay anticipación para usarla. */
   const horaLibre = (cita: CitaAgenda) =>
-    cita.estado !== 'PROGRAMADA' &&
-    cita.fin > ahora &&
-    !delDia.some((otra) => otra.estado === 'PROGRAMADA' && otra.inicio < cita.fin && otra.fin > cita.inicio);
+    cita.estado === 'CANCELADA' &&
+    cita.inicio >= primeraHoraAgendable() &&
+    !delDia.some((otra) => otra.estado !== 'CANCELADA' && otra.inicio < cita.fin && otra.fin > cita.inicio);
 
   const posteriores = (cita: CitaAgenda) =>
     delDia.filter((otra) => otra.estado === 'PROGRAMADA' && otra.inicio > cita.inicio && otra.inicio > ahora);
@@ -221,10 +222,8 @@ function Agenda({ sesion }: { sesion: Sesion }) {
           cita={ventana.cita}
           puedeInformarNovedad={ventana.cita.estado === 'PROGRAMADA' && ventana.cita.inicio <= ahora}
           guardar={async (novedad, observacion) => {
-            const cita = await cambiar(api.observar(sesion.token, ventana.cita.id, novedad, observacion));
-            // Recién liberada y sin terminar: se ofrece usarla de una vez.
-            if (novedad && cita.fin > ahoraEnBogota()) abrir('hora-libre', cita);
-            else cerrar();
+            await cambiar(api.observar(sesion.token, ventana.cita.id, novedad, observacion));
+            cerrar();
           }}
           alCerrar={cerrar}
         />
@@ -239,17 +238,19 @@ function Agenda({ sesion }: { sesion: Sesion }) {
             await cambiar(api.adelantar(sesion.token, cita.id, ventana.cita.inicio));
             cerrar();
           }}
-          alAtenderOtro={() => abrir('atender', ventana.cita)}
+          alAgendarOtro={() => abrir('agendar', ventana.cita)}
           alCerrar={cerrar}
         />
       )}
 
-      {ventana?.tipo === 'atender' && (
+      {ventana?.tipo === 'agendar' && (
         <VentanaAgendar
           medico={sesion.medico}
           inicio={ventana.cita.inicio}
           disponible={horaLibre(ventana.cita)}
-          agendar={({ inicio, paciente, motivo }) => cambiar(api.atender(sesion.token, { inicio, paciente, motivo }))}
+          agendar={({ inicio, paciente, motivo }) =>
+            cambiar(api.programarEnAgenda(sesion.token, { inicio, paciente, motivo }))
+          }
           volver="Volver"
           datos={datos}
           alCambiarDatos={setDatos}

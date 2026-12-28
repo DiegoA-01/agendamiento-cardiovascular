@@ -13,7 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.agendamiento.citas_cardiovascular.Datos;
 import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
-import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.AgendarPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.IdentificacionRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
@@ -197,7 +197,7 @@ class CitaServiceTest {
     }
 
     @Test
-    void laNovedadLiberaLaHoraYGuardaLaObservacion() {
+    void laNovedadCambiaElEstadoYGuardaLaObservacion() {
         servicio = servicioEn(LUNES.atTime(9, 10));
         Cita cita = enAgenda(LUNES.atTime(9, 0));
 
@@ -230,26 +230,24 @@ class CitaServiceTest {
     }
 
     @Test
-    void adelantaAUnaHoraQueYaEmpezoPeroNoHaTerminado() {
-        servicio = servicioEn(LUNES.atTime(9, 10));
-        enAgenda(LUNES.atTime(9, 20));
+    void adelantaConExactamenteDosHorasDeAnticipacion() {
+        enAgenda(LUNES.atTime(9, 0));
 
-        Cita cita = servicio.adelantar(1L, 7L, new AdelantarCitaRequest(LUNES.atTime(9, 0)));
+        Cita cita = servicio.adelantar(1L, 7L, new AdelantarCitaRequest(LUNES.atTime(8, 0)));
 
-        assertThat(cita.getInicio()).isEqualTo(LUNES.atTime(9, 0));
-        assertThat(cita.getFin()).isEqualTo(LUNES.atTime(9, 20));
+        assertThat(cita.getInicio()).isEqualTo(LUNES.atTime(8, 0));
+        assertThat(cita.getFin()).isEqualTo(LUNES.atTime(8, 20));
     }
 
     @ParameterizedTest
     @CsvSource({
-        "2026-03-30T08:40, HORA_TERMINADA",
-        "2026-03-30T06:50, HORA_TERMINADA",
+        "2026-03-30T07:40, ANTICIPACION_INSUFICIENTE",
+        "2026-03-30T05:40, FECHA_PASADA",
         "2026-03-30T10:00, NO_ES_ADELANTO",
         "2026-03-30T10:20, NO_ES_ADELANTO",
         "2026-03-29T10:00, NO_ES_ADELANTO",
     })
     void rechazaAdelantosQueNoCorresponden(LocalDateTime destino, String codigo) {
-        servicio = servicioEn(LUNES.atTime(9, 0));
         enAgenda(LUNES.atTime(10, 0));
         assertCodigo(() -> servicio.adelantar(1L, 7L, new AdelantarCitaRequest(destino)), codigo);
         verify(repositorio, never()).saveAndFlush(any());
@@ -257,6 +255,7 @@ class CitaServiceTest {
 
     @Test
     void noAdelantaFueraDelTurno() {
+        servicio = servicioEn(LUNES.atTime(4, 0));
         enAgenda(LUNES.atTime(9, 0));
         assertCodigo(() -> servicio.adelantar(1L, 7L, new AdelantarCitaRequest(LUNES.atTime(6, 50))),
                 "FUERA_DE_HORARIO");
@@ -271,18 +270,9 @@ class CitaServiceTest {
     }
 
     @Test
-    void elMedicoAtiendeAOtraPersonaSinAnticipacion() {
-        servicio = servicioEn(LUNES.atTime(9, 10));
-        assertThat(atender(LUNES.atTime(9, 0)).fin()).isEqualTo(LUNES.atTime(9, 20));
-    }
-
-    @Test
-    void elMedicoNoUsaUnaHoraTerminadaNiOcupada() {
-        servicio = servicioEn(LUNES.atTime(9, 20));
-        assertCodigo(() -> atender(LUNES.atTime(9, 0)), "HORA_TERMINADA");
-        when(repositorio.buscarCruces(1L, LUNES.atTime(9, 20), LUNES.atTime(9, 40)))
-                .thenReturn(List.of(cita(LUNES.atTime(9, 20))));
-        assertCodigo(() -> atender(LUNES.atTime(9, 20)), "HORA_OCUPADA");
+    void elMedicoAgendaConLasMismasReglas() {
+        assertThat(agendarComoMedico(LUNES.atTime(8, 0)).fin()).isEqualTo(LUNES.atTime(8, 20));
+        assertCodigo(() -> agendarComoMedico(LUNES.atTime(7, 40)), "ANTICIPACION_INSUFICIENTE");
     }
 
     @Test
@@ -306,8 +296,9 @@ class CitaServiceTest {
         return servicio.programar(new ProgramarCitaRequest(medicoId, inicio, Datos.pacienteEscrito(), " Control de prueba "));
     }
 
-    private CitaResponse atender(LocalDateTime inicio) {
-        return servicio.atenderEnHoraLibre(1L, new AtenderPacienteRequest(inicio, Datos.pacienteEscrito(), "Control"));
+    private CitaResponse agendarComoMedico(LocalDateTime inicio) {
+        return servicio.programarComoMedico(
+                1L, new AgendarPacienteRequest(inicio, Datos.pacienteEscrito(), "Control"));
     }
 
     private Cita enAgenda(LocalDateTime inicio) {

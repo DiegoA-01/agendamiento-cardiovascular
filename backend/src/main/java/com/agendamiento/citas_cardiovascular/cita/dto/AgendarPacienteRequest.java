@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.time.LocalDateTime;
 
-/** Paciente que el médico atiende en una hora libre de su agenda. El médico sale del token. */
-public record AtenderPacienteRequest(
+/** Paciente que el médico agenda en una hora libre. El médico sale del token. */
+public record AgendarPacienteRequest(
         @NotNull(message = "Elija una hora.") LocalDateTime inicio,
         @NotNull(message = "Escriba los datos del paciente.") @Valid PacienteRequest paciente,
         @NotNull(message = "Escriba el motivo de la consulta.")
@@ -16,6 +16,6 @@ public record AtenderPacienteRequest(
     /** El motivo es un dato de salud: no se imprime. */
     @Override
     public String toString() {
-        return "AtenderPacienteRequest[inicio=" + inicio + "]";
+        return "AgendarPacienteRequest[inicio=" + inicio + "]";
     }
 }

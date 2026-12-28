@@ -12,6 +12,9 @@ export function ahoraEnBogota(instante = new Date()): string {
   return instante.toLocaleString('sv-SE', { timeZone: ZONA }).replace(' ', 'T');
 }
 
+/** Primera hora que se puede agendar: 2 horas después de ahora. La regla la decide la API. */
+export const primeraHoraAgendable = () => ahoraEnBogota(new Date(Date.now() + 2 * 60 * 60 * 1000));
+
 export const hoyEnBogota = (instante?: Date) => ahoraEnBogota(instante).slice(0, 10);
 
 export function sumarDias(fecha: string, dias: number): string {

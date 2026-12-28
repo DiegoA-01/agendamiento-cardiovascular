@@ -12,14 +12,14 @@ import org.springframework.data.jpa.repository.Query;
 public interface CitaRepository extends JpaRepository<Cita, Long> {
 
     /**
-     * Citas programadas del médico que ocupan algún instante del rango. Las demás dejaron la hora libre.
+     * Citas del médico que ocupan algún instante del rango. Las canceladas no cuentan (RN-03).
      *
      * <p>Compara el rato completo y no solo la hora de inicio: dos ratos se cruzan si cada uno empieza antes de
      * que termine el otro. Las que solo se tocan en el borde no cuentan (RN-02).
      */
     @Query("""
             select c from Cita c
-            where c.medicoId = :medicoId and c.estado = PROGRAMADA
+            where c.medicoId = :medicoId and c.estado <> CANCELADA
               and c.inicio < :hasta and c.fin > :desde
             order by c.inicio
             """)

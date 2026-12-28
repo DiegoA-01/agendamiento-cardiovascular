@@ -13,7 +13,7 @@ type Props = {
   alObservar: () => void;
   /** Ausente si la cita ya no se puede cancelar. */
   alCancelar?: () => void;
-  /** Ausente si la hora no quedó libre o ya terminó. */
+  /** Ausente si la hora no está libre o faltan menos de 2 horas. */
   alUsarHora?: () => void;
 };
 

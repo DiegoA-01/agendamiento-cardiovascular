@@ -1,7 +1,7 @@
 package com.agendamiento.citas_cardiovascular.cita.controller;
 
 import com.agendamiento.citas_cardiovascular.cita.dto.AdelantarCitaRequest;
-import com.agendamiento.citas_cardiovascular.cita.dto.AtenderPacienteRequest;
+import com.agendamiento.citas_cardiovascular.cita.dto.AgendarPacienteRequest;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaAgendaResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.CitaResponse;
 import com.agendamiento.citas_cardiovascular.cita.dto.ObservacionRequest;
@@ -63,8 +63,8 @@ public class AgendaController {
 
     @PostMapping("/citas")
     @ResponseStatus(HttpStatus.CREATED)
-    CitaResponse atender(@AuthenticationPrincipal Jwt token, @Valid @RequestBody AtenderPacienteRequest solicitud) {
-        return citas.atenderEnHoraLibre(medicoId(token), solicitud);
+    CitaResponse programar(@AuthenticationPrincipal Jwt token, @Valid @RequestBody AgendarPacienteRequest solicitud) {
+        return citas.programarComoMedico(medicoId(token), solicitud);
     }
 
     private static Long medicoId(Jwt token) {
